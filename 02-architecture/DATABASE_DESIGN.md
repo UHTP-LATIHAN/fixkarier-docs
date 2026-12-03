@@ -1,6 +1,6 @@
 # Database Design
 
-**Version:** 0.2 (R0A.1)<br>
+**Version:** 0.3 (R1 RC1)<br>
 **Status:** Proposed schema; no migrations or implementation<br>
 **Owner:** Aprizal (Database / Data Engineering)<br>
 **Purpose:** Define permanent catalog storage and temporary session data boundary.<br>
@@ -67,9 +67,11 @@ Unknown metadata is `NULL` plus a verification state, never a fabricated value. 
 
 ## Temporary session model (in memory)
 
-`session_id: UUID`, secret `session_token` (opaque random value; store only a verification hash where feasible), `created_at`, `last_activity_at`, absolute `expires_at`, `revision`, `state`, consent record, confirmed profile, evidence blocks, target/JD and requirements, analysis, confirmed learning needs, preferences, and idempotency records. Return token only at session creation. Use secure comparison, bind every lookup to session ID and token, and never expose token in URL/logs.
+`session_id: UUID`, independent opaque `session_token` (server may retain a verification hash), `session_created_at`, `last_authorized_activity`, absolute expiry, content `revision`, `analysis_revision`, active analysis ID/input snapshot, state, provider-disclosure consent version and accepted provider set, confirmed profile, evidence blocks, target/JD and requirements, analysis/learning-need decisions, and preferences. Do not store idempotency records. Return token only at creation; frontend stores it in memory only. Bind every lookup to session ID and token; never expose token in URL/logs.
 
-Expiry: 60 minutes inactive or four hours absolute, whichever occurs first. Deletion removes the complete session object and associated temporary files, if any; after expiry/deletion, in-flight work must not republish data. Revision increments for each accepted mutation. Serialize mutations per session or use atomic compare-and-swap so concurrent stale revisions cannot win by last-write-wins. An analysis captures its input revision; discard completion if the session is gone or inputs have since changed. Process restart loses sessions; memory is not shared across workers. Cleanup cadence and any disk temp-file deletion guarantees require engineering/privacy review.
+Proposed expiry: `effective_expiry = min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authenticated GETs and accepted valid mutations refresh inactivity; invalid/unauthorized requests, consent denial, and failed ETag preconditions do not. Absolute expiry never extends. All timestamps are UTC. Deletion/expiry removes the complete session and any upload spool; in-flight work checks session existence and active analysis ID before publishing. `revision` increments once per accepted request mutation and once when a current asynchronous analysis result is successfully published; stale/discarded results do not increment it. `analysis_revision` increments for each accepted analysis and scopes learning-need IDs. Learning decisions/preferences update through the recommendation operation without changing `analysis_revision`; CV/profile replacement invalidates its current analysis. Use exact ETag/If-Match comparison and serialize or atomically compare mutations. Process restart loses sessions; memory is not shared across workers. Cleanup of request buffers/spooled uploads is required on every denial/error path.
+
+Proposed parser bounds: 10 MiB upload, 10 PDF pages, 50 MiB decompressed DOCX, 50,000 extracted CV characters, and 15,000 JD characters. Enforce before model calls and without permanent raw CV storage.
 
 ## Indexes and integrity
 

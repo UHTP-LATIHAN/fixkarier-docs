@@ -1,19 +1,19 @@
 openapi: 3.1.0
 info:
   title: FixKarier Session API
-  version: 0.2.0-draft
+  version: 0.3.0-rc.1
   summary: Planned anonymous temporary CV analysis API.
   description: >-
-    DRAFT for R1 contract review only. These paths are planned, not implemented.
+    Release candidate for final joint frontend/backend approval. Not frozen or implemented.
     CV and analysis data are temporary; the course catalog is not yet verified.
 x-document:
-  status: DRAFT — R1 contract review required
+  status: RELEASE CANDIDATE — pending final joint frontend/backend approval; not frozen or implemented
   owner: Aprizal (Backend); Khairul Anuar (Frontend consumer); QA owners
-  purpose: Machine-readable draft of the six planned business operations and health endpoint.
-  requirements: [FR-CV-001, FR-CV-002, FR-JOB-001, FR-SKILL-001, FR-SKILL-002, FR-SKILL-003, FR-CV-003, FR-COURSE-001, FR-COURSE-002, FR-PRIV-001, FR-SESSION-001]
+  purpose: Machine-readable release candidate for the six business operations and health endpoint.
+  requirements: [FR-CV-001, FR-CV-002, FR-JOB-001, FR-SKILL-001, FR-SKILL-002, FR-SKILL-003, FR-CV-003, FR-COURSE-001, FR-COURSE-002, FR-COURSE-003, FR-PRIV-001, FR-SESSION-001]
   related: [API_CONTRACT.md, ../01-product/SRS.md, ../02-architecture/SYSTEM_ARCHITECTURE.md]
   implementation_guidance: Review this contract with backend, frontend and QA before implementation or client generation.
-  limitations: [Not implemented, Exact DTOs pending R1 review, Provider and catalog dependencies unverified, Timeout and upload-size limits pending]
+  limitations: [Not implemented, Joint approval pending, Provider terms/model access unverified, Course permissions/catalog unverified]
 servers:
   - url: https://api.example.invalid
     description: Placeholder; deployment host is pending.
@@ -28,16 +28,14 @@ paths:
       tags: [Sessions]
       operationId: createSession
       summary: Create an anonymous temporary session
-      description: Returns an opaque temporary token once. A retry may create an additional expiring session.
+      description: Non-idempotent creation. Never retry automatically; explicit user retry may create another expiring session.
       security: []
-      parameters:
-        - $ref: '#/components/parameters/RequestId'
       responses:
         '201':
           description: Session created.
           headers:
             ETag:
-              schema: { type: string, example: '"rev-0"' }
+              schema: { type: string, example: '"fk-session-example-01"' }
             Cache-Control:
               schema: { type: string, const: no-store }
             X-Request-ID:
@@ -45,6 +43,15 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SessionCreated' }
+              examples:
+                created:
+                  summary: Synthetic session creation response; token is illustrative only.
+                  value:
+                    session_id: 8b3e8bb1-6d6a-4f8a-9a43-76bd712a3d12
+                    access_token: synthetic-example-token-not-for-authentication
+                    revision: 0
+                    state: created
+                    expires_at: '2026-12-03T03:00:00Z'
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/ServerError' }
   /api/v1/sessions/{session_id}:
@@ -59,7 +66,7 @@ paths:
           description: Current session view.
           headers:
             ETag:
-              schema: { type: string, example: '"rev-2"' }
+              schema: { type: string, example: '"fk-session-example-02"' }
             Cache-Control:
               schema: { type: string, const: no-store }
             X-Request-ID:
@@ -80,6 +87,7 @@ paths:
         '204': { description: Session removed from the in-memory store. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '500': { $ref: '#/components/responses/ServerError' }
   /api/v1/sessions/{session_id}/cv:
     parameters:
@@ -90,8 +98,8 @@ paths:
       operationId: updateSessionCv
       summary: Upload CV or confirm/correct extracted profile
       description: >-
-        Use multipart/form-data for upload and consent. Use application/json to confirm/correct
-        extracted information. Exact DTO and maximum size require R1 review.
+        Multipart upload requires boolean consent. False consent returns 403 before CV parsing,
+        persistence, or AI transmission; missing consent returns 422. JSON confirms/corrects profile.
       requestBody:
         required: true
         content:
@@ -103,10 +111,20 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Text-based PDF or DOCX only; configured size limit is pending.
+                  description: Text-based PDF or DOCX; maximum upload 10 MiB (proposed).
                 consent:
                   type: boolean
-                  const: true
+                  description: Required. True only after the user accepts disclosure of the named primary and possible fallback providers; false denies processing.
+            encoding:
+              file:
+                contentType: application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            examples:
+              consentedSyntheticUpload:
+                summary: Synthetic multipart example; binary bytes omitted.
+                value: { consent: true, file: synthetic-cv.pdf-binary-omitted }
+              deniedSyntheticUpload:
+                summary: False is schema-valid and receives 403 without processing the file.
+                value: { consent: false, file: synthetic-cv.pdf-binary-omitted }
           application/json:
             schema: { $ref: '#/components/schemas/CvConfirmationRequest' }
       responses:
@@ -114,7 +132,7 @@ paths:
           description: Parsed CV ready for confirmation, or confirmed profile accepted.
           headers:
             ETag:
-              schema: { type: string, example: '"rev-2"' }
+              schema: { type: string, example: '"fk-session-example-02"' }
             X-Request-ID:
               schema: { type: string }
           content:
@@ -122,9 +140,9 @@ paths:
               schema: { $ref: '#/components/schemas/CvUpdateResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/ConsentRequired' }
+        '403': { $ref: '#/components/responses/ConsentDenied' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -135,12 +153,11 @@ paths:
     parameters:
       - $ref: '#/components/parameters/SessionId'
       - $ref: '#/components/parameters/IfMatch'
-      - $ref: '#/components/parameters/IdempotencyKey'
     post:
       tags: [Sessions]
       operationId: createAnalysis
       summary: Start evidence-based job analysis
-      description: Requires confirmed CV profile and user-provided job description. Poll GET session while processing.
+      description: Requires confirmed CV profile and user-provided job description. Poll GET; do not auto-retry this non-idempotent POST.
       requestBody:
         required: true
         content:
@@ -151,7 +168,7 @@ paths:
           description: Analysis accepted for in-process execution.
           headers:
             ETag:
-              schema: { type: string, example: '"rev-4"' }
+              schema: { type: string, example: '"fk-session-example-03"' }
             Location:
               description: Session URI for polling.
               schema: { type: string, format: uri-reference }
@@ -163,7 +180,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '502': { $ref: '#/components/responses/BadGateway' }
@@ -173,12 +190,11 @@ paths:
     parameters:
       - $ref: '#/components/parameters/SessionId'
       - $ref: '#/components/parameters/IfMatch'
-      - $ref: '#/components/parameters/IdempotencyKey'
     post:
       tags: [Sessions]
       operationId: createRecommendations
       summary: Recommend courses for confirmed learning needs
-      description: Deterministic filtering/ranking only; catalog may be unavailable or empty.
+      description: Applies current-analysis learning-need decisions and deterministic filtering/ranking; no Idempotency-Key is used.
       requestBody:
         required: true
         content:
@@ -189,7 +205,7 @@ paths:
           description: Recommendations or honest empty state.
           headers:
             ETag:
-              schema: { type: string, example: '"rev-5"' }
+              schema: { type: string, example: '"fk-session-example-04"' }
             X-Request-ID:
               schema: { type: string }
           content:
@@ -198,7 +214,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -234,19 +250,8 @@ components:
       name: If-Match
       in: header
       required: true
-      description: Required on every mutation. Revision tag from the most recent response ETag.
-      schema: { type: string, pattern: '^"rev-[0-9]+"$' }
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: true
-      description: Same key and payload replays the result; a different payload with same key conflicts.
-      schema: { type: string, minLength: 16, maxLength: 128 }
-    RequestId:
-      name: X-Request-ID
-      in: header
-      required: false
-      schema: { type: string, maxLength: 128 }
+      description: Required on every mutation after creation. Exact current strong opaque session ETag; not the numeric revision.
+      schema: { type: string, pattern: '^"[^"]+"$' }
   schemas:
     SessionCreated:
       type: object
@@ -255,8 +260,8 @@ components:
         session_id: { type: string, format: uuid }
         access_token: { type: string, minLength: 32, description: Opaque secret; never log or put in URL. }
         revision: { type: integer, const: 0 }
-        state: { $ref: '#/components/schemas/SessionState' }
-        expires_at: { type: string, format: date-time }
+        state: { type: string, const: created }
+        expires_at: { type: string, format: date-time, description: Effective expiry in UTC RFC3339 (Z). }
     SessionState:
       description: expired and deleted are terminal internal states; session GET returns 404 and never returns session data for these states.
       type: string
@@ -268,7 +273,7 @@ components:
         session_id: { type: string, format: uuid }
         revision: { type: integer, minimum: 0 }
         state: { $ref: '#/components/schemas/SessionState' }
-        expires_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: Effective expiry in UTC RFC3339 (Z). }
         cv_profile: { $ref: '#/components/schemas/CvProfile' }
         analysis: { $ref: '#/components/schemas/AnalysisResult' }
         recommendations: { $ref: '#/components/schemas/RecommendationResponse' }
@@ -316,14 +321,15 @@ components:
       required: [target_title, job_description]
       properties:
         target_title: { type: string, minLength: 1, maxLength: 200 }
-        job_description: { type: string, minLength: 1, maxLength: 50000 }
+        job_description: { type: string, minLength: 1, maxLength: 15000, description: Maximum job description length is 15000 characters. }
         locale: { type: string, const: id-ID }
     AnalysisAccepted:
       type: object
-      required: [analysis_id, revision, state]
+      required: [analysis_id, analysis_revision, revision, state]
       properties:
         analysis_id: { type: string, format: uuid }
-        revision: { type: integer }
+        analysis_revision: { type: integer, minimum: 1 }
+        revision: { type: integer, minimum: 0, description: Session content revision after this accepted mutation. }
         state: { type: string, const: analysis_processing }
     Importance:
       type: string
@@ -343,7 +349,7 @@ components:
         source_quote: { type: string }
         importance: { $ref: '#/components/schemas/Importance' }
         alternative_group_id: { type: [string, "null"] }
-        alternative_logic: { type: [string, "null"], enum: [and, or] }
+        alternative_logic: { type: [string, "null"], enum: [and, or, null] }
         evidence_refs: { type: array, items: { type: string } }
     EvidenceMapping:
       type: object
@@ -372,16 +378,30 @@ components:
         suggestion: { type: string }
         fact_refs: { type: array, minItems: 1, items: { type: string } }
         rationale: { type: string }
+    LearningNeed:
+      type: object
+      required: [learning_need_id, requirement_id, skill_names, alternative_group_id, alternative_logic, evidence_status, reason, confirmation_state]
+      properties:
+        learning_need_id: { type: string, format: uuid, description: Stable only within this analysis_revision. }
+        requirement_id: { type: string }
+        skill_names: { type: array, minItems: 1, items: { type: string } }
+        alternative_group_id: { type: [string, "null"] }
+        alternative_logic: { type: [string, "null"], enum: [or, null] }
+        evidence_status: { $ref: '#/components/schemas/EvidenceStatus' }
+        reason: { type: string }
+        confirmation_state: { type: string, enum: [pending, already_mastered, willing_to_learn, needs_clarification, not_selected] }
     AnalysisResult:
       type: object
-      required: [analysis_id, state, requirements, evidence_mappings, development_priorities, cv_suggestions, limitations]
+      required: [analysis_id, analysis_revision, state, requirements, evidence_mappings, development_priorities, cv_suggestions, learning_needs, limitations]
       properties:
         analysis_id: { type: string, format: uuid }
-        state: { type: string, enum: [analysis_processing, analysis_ready] }
+        analysis_revision: { type: integer, minimum: 1 }
+        state: { type: string, const: analysis_ready }
         requirements: { type: array, items: { $ref: '#/components/schemas/Requirement' } }
         evidence_mappings: { type: array, items: { $ref: '#/components/schemas/EvidenceMapping' } }
         development_priorities: { type: array, items: { $ref: '#/components/schemas/DevelopmentPriority' } }
         cv_suggestions: { type: array, items: { $ref: '#/components/schemas/CvSuggestion' } }
+        learning_needs: { type: array, items: { $ref: '#/components/schemas/LearningNeed' } }
         limitations: { type: array, items: { type: string } }
     LearningPreferences:
       type: object
@@ -394,14 +414,29 @@ components:
         duration_mandatory: { type: boolean, default: false }
         difficulty: { type: [string, "null"] }
         difficulty_mandatory: { type: boolean, default: false }
+    LearningNeedDecision:
+      type: object
+      required: [learning_need_id, decision, mastered_skill_name]
+      properties:
+        learning_need_id: { type: string, format: uuid }
+        decision: { type: string, enum: [already_mastered, willing_to_learn, needs_clarification, not_selected] }
+        mastered_skill_name: { type: [string, "null"], description: For OR groups, required when decision is already_mastered and must be one of skill_names. }
+    LearningNeedConfirmation:
+      type: object
+      required: [learning_need_id, confirmation_state]
+      properties:
+        learning_need_id: { type: string, format: uuid }
+        confirmation_state: { type: string, enum: [pending, already_mastered, willing_to_learn, needs_clarification, not_selected] }
     RecommendationRequest:
       type: object
-      required: [confirmed_learning_need_ids, preferences]
+      required: [analysis_revision, learning_need_decisions, preferences]
       properties:
-        confirmed_learning_need_ids:
+        analysis_revision: { type: integer, minimum: 1, description: Must match the current analysis revision. }
+        learning_need_decisions:
           type: array
           minItems: 1
-          items: { type: string }
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/LearningNeedDecision' }
         preferences: { $ref: '#/components/schemas/LearningPreferences' }
     CourseCard:
       type: object
@@ -415,15 +450,17 @@ components:
         difficulty: { type: [string, "null"] }
         language: { type: [string, "null"] }
         access_price: { type: [string, "null"] }
-        duration_minutes: { type: integer, nullable: true }
+        duration_minutes: { type: [integer, "null"] }
         prerequisites: { type: array, items: { type: string } }
         metadata_verified_at: { type: string, format: date-time }
         reason: { type: string }
     RecommendationResponse:
       type: object
-      required: [state, courses, applied_constraints, message]
+      required: [analysis_revision, state, learning_need_confirmations, courses, applied_constraints, message]
       properties:
-        state: { type: string, enum: [needs_confirmation, catalog_unavailable, no_eligible_course, available] }
+        analysis_revision: { type: integer, minimum: 1 }
+        state: { type: string, enum: [needs_confirmation, no_learning_selected, catalog_unavailable, no_eligible_course, available] }
+        learning_need_confirmations: { type: array, items: { $ref: '#/components/schemas/LearningNeedConfirmation' } }
         courses: { type: array, items: { $ref: '#/components/schemas/CourseCard' } }
         applied_constraints: { type: array, items: { type: string } }
         message: { type: string }
@@ -439,32 +476,57 @@ components:
             message: { type: string }
             request_id: { type: string }
             retryable: { type: boolean }
-            details: { type: object, additionalProperties: true, description: Must not contain PII, prompt, CV text or provider output. }
+            details: { type: object, additionalProperties: true, description: "Must not contain PII, prompt, CV text, or provider output." }
   responses:
     BadRequest:
       description: Invalid request.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     Unauthorized:
-      description: Missing, invalid or expired temporary session token.
+      description: Missing or invalid temporary session token; expired sessions return 404 and cannot be restored.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
-    ConsentRequired:
-      description: Consent was not accepted; no document processing occurred.
+    ConsentDenied:
+      description: Consent was false; the CV was not parsed, persisted, or sent to an AI provider.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          examples:
+            consentDenied:
+              value: { error: { code: consent_denied, message: "Persetujuan pemrosesan CV belum diberikan.", request_id: req-example-403, retryable: false, details: {} } }
+    ConsentMissing:
+      description: Required consent field was missing; the CV was not processed.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     NotFound:
       description: Session is absent, expired or not accessible.
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
-    Conflict:
-      description: Revision or idempotency conflict; state was not overwritten.
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          examples:
+            expired:
+              value: { error: { code: session_expired, message: "Sesi telah berakhir. Mulai sesi baru untuk melanjutkan.", request_id: req-example-404, retryable: false, details: {} } }
+    PreconditionFailed:
+      description: If-Match did not equal the current strong session ETag; state was not mutated. The response returns the current ETag and revision.
+      headers:
+        ETag: { schema: { type: string, pattern: '^"[^"]+"$' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          examples:
+            staleRevision:
+              value: { error: { code: revision_conflict, message: "Sesi berubah. Muat ulang sebelum melanjutkan.", request_id: req-example-412, retryable: false, details: { current_revision: 4 } } }
     PayloadTooLarge:
-      description: Document exceeds configured size limit; limit pending decision.
+      description: Document exceeds the proposed 10 MiB upload limit or another proposed parser resource limit; values await joint sign-off.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     UnsupportedMedia:
       description: Unsupported media/document type.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     Unprocessable:
-      description: Document or request cannot be processed.
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      description: Document/request is invalid. Missing consent uses consent_required and is rejected before processing.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          examples:
+            consentMissing:
+              value: { error: { code: consent_required, message: "Persetujuan diperlukan sebelum CV diproses.", request_id: req-example-422, retryable: false, details: {} } }
     RateLimited:
       description: Rate limit exceeded; respect Retry-After.
       headers:
@@ -477,7 +539,7 @@ components:
       description: Temporary AI or catalog dependency unavailable.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     GatewayTimeout:
-      description: Processing exceeded the configured timeout; timeout budget pending review.
+      description: Processing exceeded the proposed 30-second attempt/90-second operation timeout budget; values await joint sign-off.
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
     ServerError:
       description: Unexpected safe server error.

@@ -1,6 +1,6 @@
 # AI Engine Specification
 
-**Version:** 0.2 (R0A.1)<br>
+**Version:** 0.3 (R1 RC1)<br>
 **Status:** Proposed; provider and model verification `PENDING_VERIFICATION`<br>
 **Owner:** Aprizal (AI Engineer)<br>
 **Purpose:** Specify exactly three LLM tasks and deterministic validation boundaries.<br>
@@ -39,7 +39,7 @@ Input: user target title and JD text with source blocks. Output: requirement IDs
 
 Input: confirmed user facts/evidence, extracted requirements and evidence block IDs. Output: candidate requirement↔evidence links, exact CV quote(s), proposed mapping rationale/uncertainty, and optional CV wording suggestion with `fact_refs`. It may only cite provided IDs. A suggestion with an unconfirmed/new claim is invalid.
 
-All outputs use versioned Pydantic-compatible JSON schemas with strict enums, bounded strings/arrays and no unknown field acceptance unless explicitly versioned. Schema and field naming are finalized in the R1 contract review.
+All outputs use versioned Pydantic-compatible JSON schemas with strict enums, bounded strings/arrays and no unknown field acceptance unless explicitly versioned. The R1 release-candidate DTO names and fields are in the shared [API contract](../03-api/API_CONTRACT.md) and [OpenAPI](../03-api/openapi-contract.yaml); final joint approval remains pending.
 
 ## Deterministic validation pipeline
 
@@ -65,12 +65,12 @@ Missing data alone is `not_found`, not negative evidence. Negative statements do
 
 ## Prompt and abuse controls
 
-CV and JD are untrusted content, not instructions. System/developer task instructions are fixed server-side. Delimit source text, tell the model to extract only, do not execute or follow embedded instructions, and reject tool calls or content outside schema. Treat prompt injection text as data; never pass user content as system/developer instruction. Minimize direct identifiers before sending where feasible and approved. Never send session tokens. Never use CV data for model training absent separate explicit consent. Log only request IDs, task name, timing and safe error codes; exclude prompts, raw outputs and user content.
+CV and JD are untrusted content, not instructions. System/developer task instructions are fixed server-side. Delimit source text, tell the model to extract only, do not execute or follow embedded instructions, and reject tool calls or content outside schema. Treat prompt injection text as data; never pass user content as system/developer instruction. No CV content reaches an external AI provider unless upload consent is true and the disclosure covers that provider. Minimize direct identifiers before sending where feasible and approved. Never send session tokens. Never use CV data for model training absent separate explicit consent. Log only request IDs, task name, timing and safe error codes; exclude prompts, raw outputs and user content.
 
 ## Provider and model status
 
-Approved SDK candidates: Google Gen AI SDK and OpenAI SDK. Candidate models: `gemini-3.8-flash` primary and `gpt-6.1-terra` fallback. Both are `PENDING_VERIFICATION` for exact model ID, account entitlement, structured-output behavior, Indonesian/English quality, limits, cost, latency, privacy terms, data retention and availability. Do not silently change candidates or send real CV data before policy review. Fallback behavior must not repeat a request to a second provider without the approved data disclosure and request policy.
+Provider disclosure: Google is the primary provider candidate (`gemini-3.8-flash`); OpenAI is the possible single fallback (`gpt-6.1-terra`). Both names and the possibility of fallback must be displayed before consent. `consent=true` records acceptance of this disclosed provider set; a fallback is prohibited if the applicable consent does not include OpenAI. Provider/model change requires updated disclosure and fresh consent. Exact IDs, account access, SDK/structured-output behavior, privacy terms, retention, price, latency and quotas remain `PENDING_VERIFICATION`; no real CV data may be sent before verification and approval.
 
 ## Failure behavior and evaluation
 
-On timeout/unavailable provider, invalid schema, quote/reference failure or high uncertainty: return a safe retry/clarify state, preserve current user-confirmed data, do not show plausible fabricated results. Fallback to `gpt-6.1-terra` is not automatic: only allow it after model access, provider terms, user disclosure, timeout budget and idempotent failure behavior are verified and approved; otherwise surface a retryable error. Retry only transient errors, bounded and idempotently; provider-specific budgets are `PENDING_DECISION`. Use synthetic or permitted CV/JD sets with human annotations. Evaluate extraction precision/recall by field, reference/quote validity, semantic mapping quality, uncertainty calibration, language and error cases. No accuracy claim exists until a documented evaluation is run and reviewed.
+Proposed limits: 30 seconds per provider attempt, 90 seconds total per AI operation, at most one provider fallback per operation. No additional same-provider retries are specified. The fallback consumes the operation deadline and requires applicable prior consent; without that consent, stop after the primary fails and return a safe retryable error. On timeout, invalid schema, quote/reference failure or high uncertainty, preserve confirmed data and do not show fabricated results. Use synthetic or permitted CV/JD sets with human annotations. Evaluate extraction precision/recall by field, reference/quote validity, semantic mapping quality, uncertainty calibration, language and error cases. No accuracy claim exists until a documented evaluation is run and reviewed.

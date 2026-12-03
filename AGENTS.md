@@ -1,7 +1,7 @@
 # FixKarier agent instructions
 
-**Version:** 0.2 (R0A.1)<br>
-**Status:** Ready for team review; team sign-off pending (`R0A_1_DOCUMENTATION_READY_FOR_TEAM_SIGNOFF`)<br>
+**Version:** 0.3 (R1 contract candidate)<br>
+**Status:** Documentation ready for team review; R1 API joint sign-off pending<br>
 **Owner:** Aprizal (Team Leader / Technical Lead)<br>
 **Purpose:** Main entry point for project context and agent behavior.<br>
 **Requirements:** All MVP requirements in [PRD](01-product/PRD.md) and [SRS](01-product/SRS.md).<br>
@@ -27,7 +27,7 @@ The five user-facing stages are **Unggah CV → Konfirmasi Informasi → Tentuka
 1. This file and [README source inventory](README.md).
 2. [PRD](01-product/PRD.md) and [SRS](01-product/SRS.md).
 3. [System architecture](02-architecture/SYSTEM_ARCHITECTURE.md), [database](02-architecture/DATABASE_DESIGN.md), [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md) and [recommendation engine](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md).
-4. [API contract](03-api/API_CONTRACT.md) and [draft OpenAPI](03-api/openapi-contract.yaml).
+4. [API contract](03-api/API_CONTRACT.md) and [release-candidate OpenAPI](03-api/openapi-contract.yaml).
 5. Read the role-specific set below, then [development guidelines](05-development/DEVELOPMENT_GUIDELINES.md) and [QA plan](06-quality/QA_TEST_PLAN.md).
 
 ### Role-specific reading
@@ -45,7 +45,7 @@ Rust, Axum, Tokio and SQLx are superseded. Do not introduce LangChain, LangGraph
 
 ## Build and change rules
 
-- Treat [openapi-contract.yaml](03-api/openapi-contract.yaml) as `DRAFT`; the six business operations are planned, not implemented. Do not generate clients or claim implementation. Coordinate contract changes across backend, frontend and QA, update YAML and prose together, explain compatibility, and obtain R1 contract review before implementation.
+- Treat [openapi-contract.yaml](03-api/openapi-contract.yaml) as an R1 `RELEASE CANDIDATE`; the six business operations are planned, not implemented, and final joint frontend/backend approval is pending. Do not generate clients or claim implementation before approval. Coordinate contract changes across backend, frontend and QA, update YAML and prose together, and explain compatibility.
 - Preserve requirement IDs and business-rule IDs. Update traceability when changing behavior. Add a decision to [DECISION_LOG.md](05-development/DECISION_LOG.md) when an approved boundary or proposal changes.
 - Keep LLM tasks to exactly three: CV information extraction, job requirement extraction, evidence mapping plus grounded CV wording suggestions. Deterministic code validates schemas, IDs, exact quotes, normalized skills, rules, statuses, priorities and course eligibility/ranking.
 - Source-reference existence and exact quote matching are deterministic checks; semantic interpretation remains uncertain and may require user confirmation.

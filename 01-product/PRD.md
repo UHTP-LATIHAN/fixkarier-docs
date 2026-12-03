@@ -48,8 +48,9 @@ User-facing stages: **Unggah CV → Konfirmasi Informasi → Tentukan Target Kar
 | FR-SKILL-001 | Normalize relevant skills | Unknown mappings remain visible and uncertain | SRS / AI Engine |
 | FR-SKILL-002 | Classify requirement evidence | Use four approved status values; absence is not ability judgment | SRS |
 | FR-SKILL-003 | Prioritize development | Explain linked requirements/evidence and rule-based rationale | SRS |
-| FR-COURSE-001 | Recommend eligible courses after needs confirmation | Catalog ID must resolve to verified permitted record | SRS / Recommendation Engine |
+| FR-COURSE-001 | Recommend eligible courses after needs confirmation | Only `willing_to_learn` decisions for valid IDs in the current analysis revision reach catalog filtering | SRS / Recommendation Engine |
 | FR-COURSE-002 | Explain unavailable/no-match catalog | Honest state; do not fabricate or silently relax filters | SRS |
+| FR-COURSE-003 | Present and update traceable learning-need candidates | User decision state is explicit; IDs are stable only within the current analysis revision; missing evidence alone is not an actual learning need | SRS / API |
 | FR-CV-003 | Suggest grounded CV wording | Every suggestion points to confirmed facts; user decides whether to use | SRS / AI Engine |
 | FR-PRIV-001 | Protect and delete temporary session data | No permanent raw CV; no PII in logs; session policy enforced | SRS / Database Design |
 | FR-PREF-001 | Apply learning preferences per session | Mandatory budget/language/time constraints are hard filters | SRS / Recommendation Engine |
@@ -64,4 +65,4 @@ User-facing stages: **Unggah CV → Konfirmasi Informasi → Tentukan Target Kar
 
 ## Assumptions, dependencies and limitations
 
-The supplied course sources are candidates, not an approved catalog: historical research reports eight Saylor candidates, zero permitted records and eight unresolved permissions. Catalog readiness is unverified. `gemini-3.8-flash` (primary candidate) and `gpt-6.1-terra` (fallback candidate) are not approved operational dependencies until identifiers, SDK support, account access, structured output, privacy terms, cost, latency and quota are checked. Session TTL is approved for this rehearsal design as 60 minutes inactivity and four hours absolute; technical deletion/provider rules still require verification before real-data launch. Product approval and team review remain pending.
+The supplied course sources are candidates, not an approved catalog: historical research reports eight Saylor candidates, zero permitted records and eight unresolved permissions. Catalog readiness is unverified. `gemini-3.8-flash` (primary candidate) and `gpt-6.1-terra` (fallback candidate) are not approved operational dependencies until identifiers, SDK support, account access, structured output, privacy terms, cost, latency and quota are checked. Session inactivity and absolute-lifetime values of 60 minutes and four hours are proposed R1 defaults pending joint sign-off; deletion/provider rules require verification before real-data launch. Product approval and team review remain pending.

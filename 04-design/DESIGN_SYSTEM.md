@@ -1,6 +1,6 @@
 # Swiss Light Precision Design System
 
-**Version:** 0.2 (R0A.1)<br>
+**Version:** 0.3 (R1 RC1)<br>
 **Status:** Product direction approved; exact font mapping, implementation and accessibility checks pending<br>
 **Owner:** Revano Rassya Islamy and Mas'ud Rifan Zamzen (UI/UX); Khairul Anuar (frontend)<br>
 **Purpose:** Canonical visual tokens and interaction principles.<br>
@@ -27,7 +27,7 @@ Evidence states must use accessible semantic colors plus visible text and a dist
 
 ## Typography, spacing and shape
 
-- Font: latest local `design-system.png` names **Plus Jakarta Sans / Geist Scale**. The historical Stitch metadata named Geist. Which font applies to which role and the actual font asset/loading remain `PENDING_DECISION` / `PENDING_VERIFICATION`; do not treat either font as finalized.
+- Primary font: **Plus Jakarta Sans**, as the R1 contract candidate default. The visual reference also mentions a Geist scale; it does not override the primary font choice. Actual font asset/loading remains `PENDING_VERIFICATION`; verify before visual sign-off.
 - Use a clear editorial hierarchy and concise left-aligned Indonesian copy. Avoid extra-small dense text.
 - Use an 8-point spacing system (common steps: 8, 16, 24, 32, 48); adapt gutters responsively.
 - Border radius approximately 6–10 px. Keep surfaces flat and restrained; use borders and spacing for hierarchy.

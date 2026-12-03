@@ -1,6 +1,6 @@
 # System Architecture
 
-**Version:** 0.1 (R0A)<br>
+**Version:** 0.2 (R1 RC1)<br>
 **Status:** Proposed; not implemented<br>
 **Owner:** Aprizal (Technical Lead / Backend / AI)<br>
 **Purpose:** Define runtime components, boundaries and deployment constraints.<br>
@@ -31,7 +31,7 @@ flowchart LR
 | Module | Owns | Must not own |
 |---|---|---|
 | API / transport | Request validation, auth dependency, response mapping, HTTP errors, revision preconditions | Domain policy, raw model prompt construction inside routes |
-| Session application service | State transitions, revision increment, expiry, explicit delete, idempotency coordination | Durable CV/history storage, cross-process session sharing |
+| Session application service | State transitions, revision increment, expiry, explicit delete, ETag preconditions | Durable CV/history storage, cross-process session sharing, session-creation idempotency infrastructure |
 | Document adapter | PDF/DOCX text extraction and location metadata; parser errors | OCR, trusting document instructions, semantic job matching |
 | Evidence service | Stable block IDs, source offsets, exact quote validation | Claiming a valid quote is semantically relevant |
 | AI adapter | Exactly three bounded task calls, provider SDK isolation, timeout/error mapping | Ranking courses, assigning final evidence status, session persistence |
@@ -52,13 +52,15 @@ flowchart LR
 
 - One Uvicorn application process/worker per deployment is mandatory while session state is in memory. Multiple workers or replicas will create inconsistent session ownership and are unsupported.
 - Restart/crash loses all active sessions immediately. There is no durable recovery, sharing or permanent analysis history. This is a known MVP limitation, not a privacy guarantee.
-- Idle timeout is 60 minutes; absolute lifetime is four hours. Enforce expiry on access and remove expired entries with a bounded in-process cleanup mechanism. Process termination destroys memory, but provider retention and temporary-file cleanup still require separate verification.
+- Proposed expiry is `min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authenticated GETs and accepted valid mutations refresh inactivity; invalid/unauthorized/failed-precondition requests do not. Absolute expiry never extends. All response timestamps use UTC RFC3339 `Z`. Expired sessions cannot be restored.
 - Do not add Redis, a session database, microservices, vector store, RAG, LangChain/LangGraph or autonomous agents.
 - PostgreSQL availability affects catalog queries, not session ownership. If the catalog is unavailable, return the documented honest catalog-unavailable state.
 
 ## Cross-cutting requirements
 
-HTTPS at deployment edge; CORS is an explicit allowlist from environment/configuration, never wildcard with credentials. Enforce request/file limits (exact maximum is pending). Use `Authorization: Bearer` for session access, `If-Match` for revision-sensitive writes, `Idempotency-Key` for retried POST operations. Never log raw CV/JD, model inputs/outputs, bearer tokens or PII. Treat uploaded content as hostile input. Map provider and parser failures to safe errors without returning source content.
+HTTPS at deployment edge; backend port 8000 is the proposed local default. Configure CORS at deployment middleware (not as an API route): development origin `http://localhost:5173`, plus only explicitly trusted environment origins; methods `GET, POST, PUT, DELETE, OPTIONS`; allowed request headers `Authorization, Content-Type, If-Match`; exposed response headers `ETag, Retry-After, X-Request-ID`. Do not use unrestricted origins or wildcard with credentials. Enforce proposed resource limits: upload 10 MiB, PDF 10 pages, decompressed DOCX 50 MiB, extracted CV 50,000 characters, JD 15,000 characters. Use `Authorization: Bearer` and strong ETag/`If-Match`; no Idempotency-Key infrastructure is in the R1 candidate. Never automatically retry session creation. Never log raw CV/JD, model inputs/outputs, bearer tokens or PII. Treat uploaded content as hostile input. Map provider and parser failures to safe errors without returning source content.
+
+Browser token storage is memory-only; refresh may lose access to the prior temporary session. Upload consent must explicitly disclose Google primary and possible OpenAI fallback; no provider receives CV content without consent covering that provider. Proposed AI limits are 30 seconds per attempt and 90 seconds total per AI operation, with at most one fallback.
 
 ## Stack and unresolved dependencies
 
@@ -66,4 +68,4 @@ Use the exact stack in [AGENTS.md](../AGENTS.md). Candidate models are `gemini-3
 
 ## Known limitations
 
-This architecture is not deployed or security-reviewed. In-memory sessions constrain concurrency and availability. No job-source integration exists. The current course catalog has zero verified permitted records. Provider data handling, file size cap, operational timeout budgets, encryption details, and CORS origins are pending. Do not interpret this document as a production-readiness claim.
+This architecture is not deployed or security-reviewed. In-memory sessions constrain concurrency and availability. No job-source integration exists. The current course catalog has zero verified permitted records. Proposed file/resource limits and timeout budgets await joint sign-off; provider data handling and deployment-specific CORS origins require verification/configuration. Do not interpret this document as a production-readiness or encryption claim.

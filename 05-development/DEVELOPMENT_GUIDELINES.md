@@ -52,7 +52,7 @@ Use secure independent temporary session tokens and authorize each session opera
 5. Synchronize both implementation repositories to that named contract version; their local agent/setup docs point back here.
 6. After approval, run OpenAPI/schema validation and compatibility tests in both implementations; record the result and accepted decision.
 
-No code/client generation may treat the R0A OpenAPI draft as approved implementation contract.
+No code/client generation may treat the R1 OpenAPI release candidate as an approved implementation contract before final joint frontend/backend approval.
 
 ## Definition of done
 

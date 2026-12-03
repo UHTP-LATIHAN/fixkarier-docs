@@ -1,10 +1,10 @@
 # Development Log
 
-**Version:** 0.2 (R0A.1)<br>
-**Status:** R0A and R0A.1 documentation audits recorded; no application work performed<br>
+**Version:** 0.3 (R1 contract candidate)<br>
+**Status:** R1 contract resolution and documentation validation recorded; no application work performed<br>
 **Owner:** Aprizal (Team Leader / Technical Lead)<br>
 **Purpose:** Record completed documentation milestones and validation status.<br>
-**Requirements:** R0A source discovery, reconciliation and documentation deliverables.<br>
+**Requirements:** R0A source discovery/reconciliation and R1 API contract candidate resolution.<br>
 **Related:** [Roadmap](DEVELOPMENT_ROADMAP.md), [Decision log](DECISION_LOG.md), [QA plan](../06-quality/QA_TEST_PLAN.md).
 
 ## 2026-12-02 — R0A shared documentation
@@ -44,7 +44,7 @@ Team/Product Owner review remains pending and is not inferred from artifact crea
 
 - Updated README role-specific reading order, source/asset caveats, counts and R0A.1 status. Marked all current screenshots non-normative, clarified fabricated content and removed the incorrect landing-page assertion.
 - Updated PRD/SRS identifiers and traceability; added 16 named acceptance scenarios mapped to QA cases. Added QA-21 through QA-25 for negative/conflicting evidence, learning confirmation, deletion/stale analysis, provider timeout/fallback, and integrated five-stage flow.
-- Reconciled exact planned API paths in prose/YAML, added DELETE `If-Match`, session creation ETag, stale-result safety rules, state transitions and host-only OpenAPI server URL. API remains DRAFT.
+- Reconciled exact planned API paths in prose/YAML, added DELETE `If-Match`, session creation ETag, stale-result safety rules, state transitions and host-only OpenAPI server URL. At the end of the R0A.1 milestone the API was DRAFT; the current status is recorded in the R1 section below.
 - Expanded database relationship/field constraints, AI negative/conflicting evidence and prompt-injection rules, UI layout requirements, and independent frontend handoff. Added proposed `VITE_API_BASE_URL=http://localhost:8000` host-origin convention. Added status labels to the decision log.
 - Verified all current PNG signatures/dimensions/SHA-256. These replace prior R0A size claims; no clean final desktop/mobile reference found.
 
@@ -69,4 +69,33 @@ Team/Product Owner review remains pending and is not inferred from artifact crea
 
 ### Remaining blockers/dependencies
 
-No documentation issue currently prevents team review. R1 remains blocked on decisions/dependencies recorded in [DECISION_LOG.md](DECISION_LOG.md): API/team sign-off; exact upload/consent/privacy behavior; model/provider verification; permitted, available course catalog; browser token storage; semantic evidence rubric; final font mapping; mobile visual/accessibility review; organizer rules for knowledge transfer. None is represented as approved or implemented here.
+As of R0A.1, no documentation issue prevented team review; the subsequent R1 contract review identified the items resolved or still open in the section below and [DECISION_LOG.md](DECISION_LOG.md). No team approval or implementation is inferred.
+
+## 2026-12-03 — R1 contract resolution candidate
+
+### Findings resolved in the canonical candidate
+
+| Finding | Contract resolution |
+|---|---|
+| Learning-need identifiers and confirmation | `AnalysisResult.learning_needs` now carries IDs scoped to `analysis_revision`, requirement/skill or OR-group references, evidence status, reason and confirmation state. The existing recommendations operation atomically validates current IDs and applies `already_mastered`, `willing_to_learn`, `needs_clarification` or `not_selected`; only `willing_to_learn` enables course filtering. |
+| Consent schema and behavior | Multipart upload requires boolean consent. False returns `403 consent_denied`; missing returns `422 consent_required`. Denial blocks CV parsing, persistence/session mutation and AI transmission. The UI blocks submission until consent and displays the named primary and possible fallback providers; fallback requires covered consent. |
+| Session creation retry | Creation remains non-idempotent and has no idempotency header. No automatic retries; duplicate UI submissions are blocked. Explicit user retry may create another session; an unreachable session expires normally. |
+| Browser token storage | Memory-only bearer token; no Web Storage, cookies, URL, logs or analytics. Refresh may make the old session inaccessible. |
+| CORS | Deployment middleware specifies localhost:5173 plus explicitly trusted configured origins, the exact methods/request headers/exposed response headers. It is not an API endpoint. |
+| Expiry and concurrency | UTC `expires_at` uses the earlier inactivity/absolute deadline. Successful authorized GET and accepted valid mutations refresh inactivity; rejected/unauthorized requests do not. Absolute lifetime never extends. Strong opaque ETag/`If-Match` returns 412 on stale mutation; async publication checks session/active analysis/input snapshot and cannot recreate deleted or overwrite newer state. |
+
+The six business operations and health endpoint are unchanged. Contract status is **RELEASE CANDIDATE**, pending final joint frontend/backend approval; it is not frozen or implemented. Technical defaults listed in [DECISION_LOG.md](DECISION_LOG.md) remain proposals. Model identifiers/access/provider terms and course catalog permissions/availability remain unverified. No team approval is claimed.
+
+### Actual validation commands and results
+
+- `uv run --no-project --with openapi-spec-validator python -m openapi_spec_validator 03-api/openapi-contract.yaml` — **PASS** with `openapi-spec-validator 0.9.0`; OpenAPI 3.1 output: `03-api/openapi-contract.yaml: OK`.
+- `uv run --no-project --with openapi-schema-validator python tmp_contract_checks.py` — **PASS** with `openapi-schema-validator 0.9.0` for the completed 12 Markdown JSON examples against their corresponding OpenAPI component schemas; exact six business operations plus `GET /health`; seven unique operation IDs; evidence/importance/action enums; consent and learning-need fields; no idempotency header parameter; 13 unique FR IDs and 22 unique AC IDs with QA links; every FR has QA coverage; relative Markdown targets across 17 documents; secret-pattern scan returned no matches. `jsonschema.RefResolver` emitted a deprecation warning; schema validation completed.
+- Validation harness corrections: the first Markdown example matcher returned zero blocks and the first idempotency assertion incorrectly counted explanatory prose as a request parameter. Both checks were narrowed/corrected; the final run validated 12/12 examples and found no idempotency header parameter.
+- `git diff --check` — **PASS** after removing the trailing blank line. Git emitted only line-ending conversion warnings for LF worktree files.
+- Mermaid parser — **NOT RUN**; no Mermaid CLI was available in the documented environment. Mermaid validation is not claimed.
+- OpenAPI validator emitted unrelated dangling Miniconda package-metadata warnings; the validator exited successfully. No application tests were run.
+- Validation helper was temporary and removed after use. No implementation repository was edited; no commit or push was made.
+
+### Remaining joint-review items
+
+Khairul, Aprizal and QA must review request/response DTOs, ETag semantics, `412` handling, decision persistence and UI recovery. Product/privacy owners must approve consent wording and provider data terms before real CV data is sent. Provider/model access and exact identifiers, course permissions/catalog readiness, font asset/loading, and mobile/accessibility review remain pending. These items do not prevent review of this release candidate but do prevent declaring it frozen or production-ready.

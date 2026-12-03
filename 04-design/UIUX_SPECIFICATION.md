@@ -49,7 +49,7 @@ Requirement importance: `required`, `preferred`, `unspecified`. Suggested action
 | Upload | Ready; uploading/parsing; success; invalid type/signature; encrypted/corrupt; too large (show exact cap only when approved); scanned/no text; consent declined; retry/reupload. |
 | CV confirmation | Full, partial, empty extraction; edit/correct/remove; confirmation pending; invalid correction; confirmed. |
 | Target | Target/JD entry; validation; empty JD/no approved reference; OR alternative review; continue disabled until valid. |
-| Analysis | Processing with named stages/indeterminate feedback; result; no mapped requirements; uncertainty; AI unavailable/timeout; user-controlled retry with idempotency; stale revision conflict. |
+| Analysis | Processing with named stages/indeterminate feedback; result; no mapped requirements; uncertainty; AI unavailable/timeout; user-controlled retry after checking current state and ETag; stale revision conflict. Session creation itself is never automatically retried. |
 | Recommendation | Needs learning confirmation; available catalog; unavailable catalog; no eligible result; all excluded by hard filters; preference adjustment; catalog service error. |
 | Session | Active with clear temporary-session notice; expiry; explicit delete confirmation; deleting; deleted confirmation; delete failure/retry. |
 
@@ -63,5 +63,5 @@ Mobile-first. Keep core CTA and current stage visible without fixed overlays blo
 
 - [Landing capture](assets/landing-page-desktop.png) is 1358×8888 and narrow/tall, despite its filename. It has the requested headline, primary action and five stages. Counts, course examples and sticky CTA behavior are illustrative and non-normative. The former R0A statement that this file contained “Masuk” and four steps was incorrect for the current asset.
 - [Dashboard capture](assets/dashboard-analysis-desktop.png) is 1358×10182 and narrow/tall, despite its filename. It contains a fictional session, profile, analysis and course records; all are synthetic and prohibited as production data. Course mockup metadata is illustrative only.
-- [Design system capture](assets/design-system.png) (1358×14898) is the latest local visual token reference, not conformance evidence. It names Plus Jakarta Sans / Geist Scale; final font-role mapping is pending. Its “60/30/10 ratio standard” is subordinate to the approved non-rigid composition guideline.
+- [Design system capture](assets/design-system.png) (1358×14898) is the latest local visual token reference, not conformance evidence. Plus Jakarta Sans is the proposed primary font; its deployed font asset/loading remains pending verification. Its “60/30/10 ratio standard” is subordinate to the approved non-rigid composition guideline.
 - These are not approved desktop/mobile references. No clean final asset was located. Written requirements above are authoritative until Revano, Mas'ud and Khairul review actual desktop and mobile visuals. Stitch-generated HTML is not production source; no integrated-app visual verification is claimed.
