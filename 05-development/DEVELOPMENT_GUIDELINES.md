@@ -1,7 +1,7 @@
 # Development Guidelines
 
-**Version:** 0.2 (R0A.1)<br>
-**Status:** Ready for team review<br>
+**Version:** 0.3 (R1 auth amendment)<br>
+**Status:** Product Owner-approved decisions recorded; team review and implementation pending<br>
 **Owner:** Aprizal (Technical Lead)<br>
 **Purpose:** Shared implementation workflow across documentation, backend and frontend repositories.<br>
 **Requirements:** All product and API requirements.<br>
@@ -39,9 +39,9 @@ Python: Ruff format/lint, Pytest, SQLAlchemy 2.x typing, Alembic only for perman
 
 ## Privacy and security
 
-Treat files and text as hostile; validate file signature/container and parser output. Bound request sizes and processing time after decisions are approved. Never log tokens, raw CV/JD, prompts, model outputs, or identifying extracted values. Keep secrets out of Git and documentation. Do not add raw-document persistence, user accounts, or analytics containing CV data. Provider terms and user disclosure must be reviewed before real data.
+Treat files and text as hostile; validate file signature/container and parser output. Enforce approved bounds and timing. Never log tokens, raw CV/JD, prompts, model outputs, or identifying extracted values. Keep secrets out of Git and documentation. Do not add permanent CV/analysis history or analytics containing CV data. Retain only necessary authentication records; exact Better Auth generated schema and provider-token minimization must be verified. External AI provider terms and applicable consent must be satisfied before real CV data.
 
-Use secure independent temporary session tokens and authorize each session operation. Avoid returning filesystem paths or provider exception text. Use official, permitted course metadata only. Keep synthetic evaluation data marked and separate from production catalog.
+All six business operations require a Better Auth FixKarier JWT and per-request active-session verification. Bind analysis sessions to user `sub` and authentication-session `sid`; anonymous bearer authorization is superseded. Never accept OAuth provider tokens or cookies as API credentials. Fail closed when live auth state cannot be checked; logout/account deletion must purge and fence associated in-memory work before reporting success. Avoid returning filesystem paths or provider exception text. Use official, permitted course metadata only. Use synthetic CV/JD until external AI terms and consent gates pass. See [Authentication Architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md).
 
 ## Contract change protocol
 
@@ -52,7 +52,7 @@ Use secure independent temporary session tokens and authorize each session opera
 5. Synchronize both implementation repositories to that named contract version; their local agent/setup docs point back here.
 6. After approval, run OpenAPI/schema validation and compatibility tests in both implementations; record the result and accepted decision.
 
-No code/client generation may treat the R1 OpenAPI release candidate as an approved implementation contract before final joint frontend/backend approval.
+The Product Owner approved the R1 OpenAPI candidate, but Khairul review and joint frontend/backend/QA freeze are pending. Independent layout work may proceed; do not finalize API integration or generate a client until joint freeze.
 
 ## Definition of done
 

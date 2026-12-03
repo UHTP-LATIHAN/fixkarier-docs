@@ -1,11 +1,50 @@
 # Development Log
 
-**Version:** 0.3 (R1 contract candidate)<br>
-**Status:** R1 contract resolution and documentation validation recorded; no application work performed<br>
+**Version:** 0.4 (R1 authentication amendment)<br>
+**Status:** R1 authentication contract owner-approved candidate finalized; validation and local commit recorded below; no application work performed<br>
 **Owner:** Aprizal (Team Leader / Technical Lead)<br>
 **Purpose:** Record completed documentation milestones and validation status.<br>
 **Requirements:** R0A source discovery/reconciliation and R1 API contract candidate resolution.<br>
 **Related:** [Roadmap](DEVELOPMENT_ROADMAP.md), [Decision log](DECISION_LOG.md), [QA plan](../06-quality/QA_TEST_PLAN.md).
+
+## 2026-12-03 — R1 finalization and owner-approved OAuth contract
+
+- Recorded the Product Owner approvals for mandatory Better Auth, Google-only OAuth before upload, 5-minute memory-only JWT, 7-day Better Auth session, HttpOnly/Secure HTTPS cookie, PostgreSQL `auth`/`career` schema ownership, single-worker analysis sessions, internal retention, logout/account deletion cleanup, and the previously approved upload/session/AI/API/design defaults.
+- Replaced obsolete anonymous bearer and conditional-auth wording with the approved JWT + live auth-session design. Career sessions bind to authenticated `sub` and Better Auth session `sid`; all six business routes are protected; `/health` remains public. The old anonymous bearer is superseded.
+- Specified fail-closed active-session verification, synchronous logout/account-deletion cleanup gates, multi-device behavior, in-flight work fencing, auth error mapping, and pending runtime proof. These are engineering acceptance gates; no runtime result is claimed.
+- Rechecked official Better Auth documentation and npm metadata: `1.7.29` was `latest` on 2026-12-03 but is not pinned; Better Auth's seven-day session can refresh after `updateAge`; account deletion is disabled by default; OAuth tokens are not encrypted by default; JWT plugin key rotation must be configured. Updated the architecture to reflect these facts and require explicit runtime configuration/retention checks.
+- Updated the R2 sequence to R2.1 database foundation, R2.2 Better Auth/Google, R2.3 FastAPI authorization/revocation, then R3–R11 as approved. Kept frontend layout work parallel and API integration gated on joint freeze.
+- Preserved the six R1 findings: learning-need IDs/confirmation, separate upload consent, no automatic session-create retry, memory-only JWT, deployment CORS and ETag/expiry semantics.
+- `uv run --no-project --with openapi-spec-validator python -m openapi_spec_validator 03-api/openapi-contract.yaml` — **PASS**, OpenAPI 3.1 validator reported `OK`.
+- `uv run --no-project --with PyYAML --with jsonschema python %TEMP%\fk_validate_examples.py` — **PASS**, 35 OpenAPI/Markdown JSON and multipart synthetic examples validated against declared schemas; session deletion is correctly represented as 204 with no body.
+- `uv run --no-project --with PyYAML python %TEMP%\fk_doc_audit.py` — **PASS**, six business operations plus public health, JWT/401/503 coverage, shared enums, 15 unique SRS functional IDs traced to QA, and 18 Markdown files with zero broken links/anchors.
+- Secret-pattern scan — **PASS**, no credential/key patterns found. Targeted obsolete conditional-auth scan — **PASS**, no obsolete anonymous/auth-scope assumptions in current canonical docs. A broader first scan matched an unrelated pending catalog review cadence; narrowed scope passed.
+- `git -c safe.directory=D:/FixKarier-Rehearsal/fixkarier-docs diff --check` — **PASS**. Git emitted expected LF-to-CRLF working-copy warnings. Git commands without the explicit per-command safe.directory option were rejected for repository ownership; rerun with the scoped option succeeded. `git fetch origin main` succeeded; `origin/main` remains `6be22aecc9cebb48837bb5a4e8b6c118cbe2a38a`, one commit behind local baseline, with no divergence.
+- OAuth implementation, database runtime, JWT/JWKS runtime, mobile/accessibility and application QA are **NOT RUN**. Product Owner approval is recorded; Khairul approval and joint freeze remain pending. External AI terms, model/provider verification and course catalog verification remain pending. No application code, OAuth requests or real CV data were used.
+
+## 2026-12-03 — R1 authentication architecture amendment (superseded proposal snapshot)
+
+### Findings and corrective actions
+
+- Recorded Product Owner approvals dated 2026-12-03 for text PDF/DOCX and parser limits, temporary-session lifetimes/storage, memory-only browser bearer, Bearer authorization, ETag/If-Match, non-idempotent creation/no automatic retry, AI timeout/fallback bounds, PostgreSQL/SQLAlchemy/Alembic, frontend/backend ports and Plus Jakarta Sans. Privacy and retention remain `PENDING_DECISION`; affected anonymous bearer and no-raw-CV-retention assumptions are explicitly reopened.
+- Added the focused [Authentication Architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md). It separates verified Better Auth documentation facts from proposals, records official React/Express/PostgreSQL/Google/JWT/session/cookie/security support and current stable package evidence, and keeps the auth runtime in the existing backend repository.
+- Recommended (not approved) deferring OAuth gating until after the 24-hour hackathon. Google provider approval, OAuth MVP scope, runtime/package pin, JWT token replacement, privacy/token retention and account deletion behavior remain open.
+- Proposed candidate API version `0.3.0-rc.2`: Better Auth owns `/api/auth/*`; six FastAPI business operations remain unchanged in count/path; proposed JWT bearer and session ownership use JWT `sub`; health remains public. RC1 behavior remains the prior baseline until the change is approved. Consent, learning-need IDs, ETag/If-Match and other six R1 findings remain preserved.
+- Updated PRD/SRS, architecture, database, API/OpenAPI, design/frontend handoff, decision log, roadmap, QA, AGENTS and README. Added authentication trace cases QA-30…QA-34. No application repository or application code was changed. No commit or push was made.
+
+### Validation commands and results
+
+- `uv run --no-project --with openapi-spec-validator python -m openapi_spec_validator 03-api/openapi-contract.yaml` — **PASS**; OpenAPI 3.1 validator output: `03-api/openapi-contract.yaml: OK`.
+- `uv run --no-project --with pyyaml --with jsonschema --with openapi-schema-validator python (Join-Path $env:TEMP 'fixkarier_r1_auth_examples.py')` — **PASS**; all 12 complete JSON examples in API markdown validated against candidate component schemas; embedded OpenAPI examples inspected/validated. The one-off harness emitted a `jsonschema.RefResolver` deprecation warning; validation completed successfully. Its first run did not map four HTTP-status headings; the mapping was corrected and final run passed.
+- `uv run --no-project --with pyyaml python (Join-Path $env:TEMP 'fixkarier_r1_auth_audit.py')` — **PASS**; 18 Markdown files checked for required metadata and local links/anchors; 15 functional requirements traced to QA; exactly six business operations, unique OpenAPI operation IDs, three shared enums and secret-pattern scan checked.
+- `git -c safe.directory=D:/FixKarier-Rehearsal/fixkarier-docs diff --check` — **PASS**; no whitespace errors. Git reported only configured LF-to-CRLF worktree warnings.
+- Mermaid parser — **NOT RUN**; `mmdc` was not available in PATH. Mermaid syntax is not claimed validated.
+- Application/provider/OAuth integration tests — **NOT RUN**; no application code or provider integration was changed. No real CV or provider call was used.
+- Git status remains based on prior local commit `d205f948715b7ec146129ed8febf8ab6ac09bce3`; amendments are uncommitted and are not pushed.
+
+### Pending review and dependencies
+
+Product Owner must decide OAuth provider and whether login gates MVP CV upload; approve or reject the JWT transition and privacy/retention/account-deletion policy. Aprizal and Khairul with QA must review the RC2 security contract and verify package/runtime/schema/JWKS compatibility. Provider/model terms and catalog permissions remain unverified. Mobile visual and accessibility review remain pending. This is a candidate only; no R1 freeze, team approval or implementation is claimed.
 
 ## 2026-12-02 — R0A shared documentation
 

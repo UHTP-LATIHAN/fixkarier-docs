@@ -1,7 +1,7 @@
 # FixKarier Shared Documentation
 
-**Version:** 0.3 (R1 contract candidate)<br>
-**Status:** Documentation ready for team review; R1 API joint sign-off pending<br>
+**Version:** 0.4 (R1 auth amendment candidate)<br>
+**Status:** Product Owner approved; documentation ready for team review; frontend and joint contract sign-off pending<br>
 **Owner:** Aprizal (Team Leader / Technical Lead)<br>
 **Purpose:** Start here for the reviewed product and engineering knowledge base.<br>
 **Requirements:** All MVP requirements in [PRD](01-product/PRD.md) and [SRS](01-product/SRS.md).<br>
@@ -11,14 +11,14 @@ FixKarier is an AI Career Assistant for Indonesian fresh graduates and entry-lev
 
 ## Team quick start
 
-Everyone: read [AGENTS.md](AGENTS.md), [PRD](01-product/PRD.md), [SRS](01-product/SRS.md), [DECISION_LOG](05-development/DECISION_LOG.md), then the [R1 API release candidate](03-api/API_CONTRACT.md). Joint frontend/backend approval remains pending; the contract is not frozen.
+Everyone: read [AGENTS.md](AGENTS.md), [PRD](01-product/PRD.md), [SRS](01-product/SRS.md), [DECISION_LOG](05-development/DECISION_LOG.md), then the [R1 API candidate](03-api/API_CONTRACT.md). Read the [authentication architecture](02-architecture/AUTHENTICATION_ARCHITECTURE.md) for the approved Google-only login gate and active-session revocation design. Product Owner approval is recorded; Khairul approval and joint contract freeze remain pending.
 
 | Role | Read next |
 |---|---|
-| Aprizal — backend, AI, database, integration | [Architecture](02-architecture/SYSTEM_ARCHITECTURE.md), [database](02-architecture/DATABASE_DESIGN.md), [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md), [recommendations](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md), [development guidelines](05-development/DEVELOPMENT_GUIDELINES.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
-| Khairul Anuar — frontend | [Frontend handoff](04-design/FRONTEND_HANDOFF.md), [design system](04-design/DESIGN_SYSTEM.md), [UI/UX](04-design/UIUX_SPECIFICATION.md), [API release candidate](03-api/API_CONTRACT.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
-| Revano Rassya Islamy — UI/UX, visual QA, journey | [UI/UX](04-design/UIUX_SPECIFICATION.md), [design system](04-design/DESIGN_SYSTEM.md), [QA plan](06-quality/QA_TEST_PLAN.md), then asset caveats below |
-| Mas'ud Rifan Zamzen — functional, AI and recommendation QA | [SRS](01-product/SRS.md), [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md), [recommendations](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md), [API release candidate](03-api/API_CONTRACT.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
+| Aprizal — backend, AI, database, integration | [Architecture](02-architecture/SYSTEM_ARCHITECTURE.md), [authentication](02-architecture/AUTHENTICATION_ARCHITECTURE.md), [database](02-architecture/DATABASE_DESIGN.md), [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md), [recommendations](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md), [development guidelines](05-development/DEVELOPMENT_GUIDELINES.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
+| Khairul Anuar — frontend | [Frontend handoff](04-design/FRONTEND_HANDOFF.md), [authentication](02-architecture/AUTHENTICATION_ARCHITECTURE.md), [design system](04-design/DESIGN_SYSTEM.md), [UI/UX](04-design/UIUX_SPECIFICATION.md), [API candidate](03-api/API_CONTRACT.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
+| Revano Rassya Islamy — UI/UX, visual QA, journey | [UI/UX](04-design/UIUX_SPECIFICATION.md), [design system](04-design/DESIGN_SYSTEM.md), [authentication](02-architecture/AUTHENTICATION_ARCHITECTURE.md), [QA plan](06-quality/QA_TEST_PLAN.md), then asset caveats below |
+| Mas'ud Rifan Zamzen — functional, AI and recommendation QA | [SRS](01-product/SRS.md), [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md), [recommendations](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md), [authentication](02-architecture/AUTHENTICATION_ARCHITECTURE.md), [API candidate](03-api/API_CONTRACT.md), [QA plan](06-quality/QA_TEST_PLAN.md) |
 
 ## Canonical ownership
 
@@ -26,6 +26,7 @@ Everyone: read [AGENTS.md](AGENTS.md), [PRD](01-product/PRD.md), [SRS](01-produc
 |---|---|
 | Product scope, workflow, requirements and business rules | [PRD](01-product/PRD.md), [SRS](01-product/SRS.md) |
 | Component boundaries and deployment assumptions | [System architecture](02-architecture/SYSTEM_ARCHITECTURE.md) |
+| Better Auth, OAuth, JWT and user/session ownership | [Authentication architecture](02-architecture/AUTHENTICATION_ARCHITECTURE.md) |
 | Persistent catalog schema and temporary sessions | [Database design](02-architecture/DATABASE_DESIGN.md) |
 | LLM tasks, evidence, parsing and validation | [AI Engine](02-architecture/AI_ENGINE_SPECIFICATION.md) |
 | Course eligibility and ranking | [Recommendation Engine](02-architecture/RECOMMENDATION_ENGINE_SPECIFICATION.md) |
@@ -36,11 +37,11 @@ Everyone: read [AGENTS.md](AGENTS.md), [PRD](01-product/PRD.md), [SRS](01-produc
 | Milestones and open product decisions | [Roadmap](05-development/DEVELOPMENT_ROADMAP.md), [Decision log](05-development/DECISION_LOG.md) |
 | Test evidence and release gates | [QA plan](06-quality/QA_TEST_PLAN.md) |
 
-When documents disagree, follow the newest explicit decision in the R0A prompt and then [DECISION_LOG.md](05-development/DECISION_LOG.md). Record proposed engineering defaults as proposed; do not silently make them product decisions.
+When documents disagree, follow the latest explicit Product Owner decision in this repository's [DECISION_LOG.md](05-development/DECISION_LOG.md). The December 3, 2026 approvals include Better Auth, Google-only OAuth before upload, JWT authorization with active-session revocation, 7-day auth sessions, and the internal privacy policy. Frontend approval, joint freeze, runtime verification and external provider terms remain distinct pending gates.
 
 ## Source inventory and reconciliation
 
-Historical workspace inspected read-only: `D:\FixKarier`. At the initial R0A inventory, the docs workspace was empty and no instruction file was found in the historical workspace; this repository's `AGENTS.md` is the canonical agent entry point created in R0A. The docs repo has no commits on local branch `main`; configured remote is `origin` → `https://github.com/UHTP-LATIHAN/fixkarier-docs.git`, and Git reports `origin/main` as gone. No historical M6 folder or M6 decision record was found.
+Historical workspace inspected read-only: `D:\FixKarier`. At the initial R0A inventory snapshot, the docs workspace was empty and no instruction file was found in the historical workspace; this repository's `AGENTS.md` is the canonical agent entry point created in R0A. The no-commit / missing-remote-tracking status noted at that time is historical, not current. No historical M6 folder or M6 decision record was found.
 
 | Source family inspected | Primary artifacts | Use and limitation |
 |---|---|---|
@@ -54,13 +55,13 @@ Historical workspace inspected read-only: `D:\FixKarier`. At the initial R0A inv
 ### Visual assets
 
 - [Landing page asset](04-design/assets/landing-page-desktop.png) (1358×8888 PNG) and [dashboard asset](04-design/assets/dashboard-analysis-desktop.png) (1358×10182 PNG) are tall, narrow concept captures, despite their `desktop` filenames. They are not approved responsive screenshots.
-- [Design system asset](04-design/assets/design-system.png) (1358×14898 PNG) is the latest available light-token reference. Plus Jakarta Sans is the proposed primary font for joint sign-off; its actual font asset/loading remains `PENDING_VERIFICATION`.
+- [Design system asset](04-design/assets/design-system.png) (1358×14898 PNG) is the latest available light-token reference. Plus Jakarta Sans is the Product Owner-approved primary font; asset/loading remains `PENDING_VERIFICATION`.
 
 These assets are visual concepts and contain fabricated sample data. The landing capture shows the required headline, CTA and five stages, but illustrative counts, course cards and sticky CTA behavior are not approved. The dashboard contains a fictional session/profile and analysis/course records; none may be copied into the integrated product. The old R0A descriptions of a `Masuk` control and four-step landing flow are incorrect for the current PNG and are superseded by this audit. The captures are not mobile approval either. No clean, approved desktop/mobile final screenshot was located; written requirements in [UI/UX](04-design/UIUX_SPECIFICATION.md) and [design system](04-design/DESIGN_SYSTEM.md) are authoritative. Do not use Stitch HTML or dark assets as production source.
 
 ## Current limitations
 
-- The API and OpenAPI file are R1 release candidates pending final joint frontend/backend approval; they are not frozen or implemented endpoints.
+- The API and OpenAPI file are Product Owner-approved R1 release candidates pending Khairul review and final joint frontend/backend/QA freeze; they are not implemented endpoints.
 - Model identifiers/access, provider terms, pricing, latency, structured output and quotas are unverified.
 - Course catalog readiness and metadata rights are unverified; no course should be displayed until the gate is cleared.
 - Session storage is proposed in-process memory and requires a single application worker. It is not durable or horizontally shared.
@@ -68,4 +69,4 @@ These assets are visual concepts and contain fabricated sample data. The landing
 
 ## Documentation status
 
-The shared documentation is ready for team review. `PENDING_DECISION` and `PENDING_VERIFICATION` entries remain open; this documentation does not claim team or product-owner approval. The API is an R1 release candidate pending joint approval, not frozen. No application implementation is included.
+The shared documentation is ready for team review. Product Owner approval is recorded; Khairul approval and joint contract freeze are pending. OAuth, database and JWT/JWKS runtime checks are `NOT RUN`. Provider/model, course catalog, external AI privacy terms, mobile and accessibility checks remain pending. No application implementation is included.

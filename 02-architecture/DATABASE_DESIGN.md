@@ -1,15 +1,15 @@
 # Database Design
 
-**Version:** 0.3 (R1 RC1)<br>
-**Status:** Proposed schema; no migrations or implementation<br>
+**Version:** 0.4 (R1 auth amendment)<br>
+**Status:** Product Owner-approved schema ownership and retention boundary; no migrations or runtime verification<br>
 **Owner:** Aprizal (Database / Data Engineering)<br>
 **Purpose:** Define permanent catalog storage and temporary session data boundary.<br>
 **Requirements:** FR-COURSE-001/002, FR-PREF-001, FR-SESSION-001, NFR-PRIV-002.<br>
-**Related:** [Architecture](SYSTEM_ARCHITECTURE.md), [Recommendation Engine](RECOMMENDATION_ENGINE_SPECIFICATION.md), [API](../03-api/API_CONTRACT.md).
+**Related:** [Architecture](SYSTEM_ARCHITECTURE.md), [Authentication](AUTHENTICATION_ARCHITECTURE.md), [Recommendation Engine](RECOMMENDATION_ENGINE_SPECIFICATION.md), [API](../03-api/API_CONTRACT.md).
 
 ## Persistence boundary
 
-PostgreSQL stores reusable course catalog and skill taxonomy only. CV bytes/text, evidence blocks, confirmed profile, JD, analysis result, preferences and learning-need confirmations exist only in the session process memory. Do not add accounts, payments, subscriptions, permanent analysis history, or raw CV tables.
+The Product Owner approved one PostgreSQL database with separately owned schemas: Better Auth owns generated auth structures and migrations in `auth`; SQLAlchemy/Alembic own the five catalog/taxonomy tables in `career`. Exact auth tables/columns must come from the pinned library, configured adapter/plugins and generated schema, not manual design. Career analysis objects remain process-local memory. Internal retention is approved: necessary identity/auth records only, no permanent CV, personal CV data, JD, analysis results or history. External AI provider retention remains `PENDING_VERIFICATION`.
 
 ```mermaid
 erDiagram
@@ -67,11 +67,11 @@ Unknown metadata is `NULL` plus a verification state, never a fabricated value. 
 
 ## Temporary session model (in memory)
 
-`session_id: UUID`, independent opaque `session_token` (server may retain a verification hash), `session_created_at`, `last_authorized_activity`, absolute expiry, content `revision`, `analysis_revision`, active analysis ID/input snapshot, state, provider-disclosure consent version and accepted provider set, confirmed profile, evidence blocks, target/JD and requirements, analysis/learning-need decisions, and preferences. Do not store idempotency records. Return token only at creation; frontend stores it in memory only. Bind every lookup to session ID and token; never expose token in URL/logs.
+`session_id: UUID`, required `owner_user_id` (`Better Auth` `sub`) and `auth_session_id` (`sid`), plus `session_created_at`, `last_authorized_activity`, absolute expiry, content `revision`, `analysis_revision`, active analysis ID/input snapshot, state, provider-disclosure consent version and accepted provider set, confirmed profile, evidence blocks, target/JD and requirements, analysis/learning-need decisions, and preferences. Do not store idempotency records or an analysis bearer token. Each request verifies owner and active auth session. The FixKarier JWT is browser-memory-only; Better Auth cookie is HttpOnly and separate. Never expose either credential in URL/logs.
 
-Proposed expiry: `effective_expiry = min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authenticated GETs and accepted valid mutations refresh inactivity; invalid/unauthorized requests, consent denial, and failed ETag preconditions do not. Absolute expiry never extends. All timestamps are UTC. Deletion/expiry removes the complete session and any upload spool; in-flight work checks session existence and active analysis ID before publishing. `revision` increments once per accepted request mutation and once when a current asynchronous analysis result is successfully published; stale/discarded results do not increment it. `analysis_revision` increments for each accepted analysis and scopes learning-need IDs. Learning decisions/preferences update through the recommendation operation without changing `analysis_revision`; CV/profile replacement invalidates its current analysis. Use exact ETag/If-Match comparison and serialize or atomically compare mutations. Process restart loses sessions; memory is not shared across workers. Cleanup of request buffers/spooled uploads is required on every denial/error path.
+Owner-approved expiry: `effective_expiry = min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authorized GETs and accepted valid mutations refresh inactivity; invalid/unauthorized requests, consent denial and failed ETag preconditions do not. Absolute expiry never extends. Timestamps are UTC. Logout revokes the current auth `sid`, removes its sessions and fences in-flight work before success; account deletion cleans all sessions for the owner. If auth state or cleanup cannot be confirmed, fail closed. Deletion/expiry removes the complete in-memory session and upload spool; stale results cannot recreate it. `revision` increments on accepted mutations and current result publication; stale/discarded results do not increment. `analysis_revision` scopes learning-need IDs. Learning decisions/preferences update through recommendations without changing `analysis_revision`; CV/profile replacement invalidates current analysis. Use exact ETag/If-Match comparison and serialize or atomically compare mutations. Process restart loses sessions; one worker is mandatory. Remove request buffers/spools on all denial/error paths.
 
-Proposed parser bounds: 10 MiB upload, 10 PDF pages, 50 MiB decompressed DOCX, 50,000 extracted CV characters, and 15,000 JD characters. Enforce before model calls and without permanent raw CV storage.
+Owner-approved parser bounds (2026-12-03): 10 MiB upload, 10 PDF pages, 50 MiB decompressed DOCX, 50,000 extracted CV characters and 15,000 JD characters. Enforce before model calls. Internal no-permanent-CV/result retention is approved; external provider handling/retention and consent are pending verification.
 
 ## Indexes and integrity
 
@@ -79,8 +79,8 @@ Expected access patterns: active courses by `permission_status`, `availability_s
 
 ## Migration and seed rules
 
-Use SQLAlchemy 2.x and Alembic. Seed only reviewed synthetic development data clearly separated from production seed and never copied to a live catalog. Historical research found eight Saylor candidates, zero permitted records and eight unresolved permissions; Microsoft Learn is a candidate source, not an integrated provider or approved catalog. `Catalog readiness: PENDING_VERIFICATION`.
+Use SQLAlchemy 2.x and Alembic for the `career` schema only. Better Auth owns its generated schema through its documented generator/CLI; pin and verify version, adapter, plugin schema, schema placement and migration procedure before creating migrations. Keep owners and migration histories separate, and review cross-schema connection/search-path behavior. Seed only reviewed synthetic development data clearly separated from production seed and never copied to a live catalog. Historical research found eight Saylor candidates, zero permitted records and eight unresolved permissions; Microsoft Learn is a candidate source, not an integrated provider or approved catalog. `Catalog readiness: PENDING_VERIFICATION`.
 
 ## Known limitations
 
-No physical schema is implemented or validated against PostgreSQL. Permission evidence, refresh cadence, status lifecycle and exact course metadata constraints need source-owner review. In-memory session state provides no multi-worker support or crash recovery. This schema intentionally has no user/account or permanent analysis tables.
+No physical schema is implemented or validated against PostgreSQL. Better Auth generated schema, account/provider-token lifecycle, active-session verification and cross-runtime cleanup remain unverified implementation gates. Internal retention policy and account-deletion outcome are approved, but runtime enforcement is not verified. Course permission evidence, refresh cadence, status lifecycle and exact metadata constraints need source-owner review. In-memory session state provides no multi-worker support or crash recovery. Do not add career user/history tables; authentication identity data belongs only in Better Auth-owned `auth`.

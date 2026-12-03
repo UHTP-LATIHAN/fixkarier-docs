@@ -1,24 +1,28 @@
 # System Architecture
 
-**Version:** 0.2 (R1 RC1)<br>
-**Status:** Proposed; not implemented<br>
+**Version:** 0.3 (R1 auth amendment)<br>
+**Status:** Product Owner-approved architecture; not implemented; joint contract review pending<br>
 **Owner:** Aprizal (Technical Lead / Backend / AI)<br>
 **Purpose:** Define runtime components, boundaries and deployment constraints.<br>
 **Requirements:** FR-CV-001…FR-SESSION-001; NFR-SEC-001…NFR-API-001.<br>
-**Related:** [Database](DATABASE_DESIGN.md), [AI Engine](AI_ENGINE_SPECIFICATION.md), [Recommendations](RECOMMENDATION_ENGINE_SPECIFICATION.md), [API](../03-api/API_CONTRACT.md).
+**Related:** [Database](DATABASE_DESIGN.md), [Authentication](AUTHENTICATION_ARCHITECTURE.md), [AI Engine](AI_ENGINE_SPECIFICATION.md), [Recommendations](RECOMMENDATION_ENGINE_SPECIFICATION.md), [API](../03-api/API_CONTRACT.md).
 
-## Approved shape
+## Career architecture and authentication amendment
 
-Use a modular monolith: React/Vite frontend → REST JSON API (FastAPI) → application use cases → domain rules and ports → adapters for PostgreSQL catalog, document parsers, AI providers, and in-memory temporary sessions. PostgreSQL persists permanent course/provider/skill catalog data only. Session documents and analysis remain process-local memory. AI performs bounded interpretation; Python validates and makes business decisions.
+Keep the career backend as a Python/FastAPI modular monolith: React/Vite frontend → REST JSON API → application use cases → domain rules and ports → PostgreSQL career catalog, document parsers, AI providers, and in-memory temporary analysis sessions. The Product Owner approved a thin Node.js/TypeScript/Express + Better Auth runtime in `fixkarier-backend/auth-service/`, in the same backend repository. It owns auth routes and generated `auth` schema only; all career business logic remains in FastAPI. This adds a runtime, not a fourth repository. Implementation remains pending. See [Authentication Architecture](AUTHENTICATION_ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
-  U[User browser] -->|HTTPS REST JSON / multipart| API[FastAPI modular monolith]
+  U[User browser] -->|HTTPS via same-origin proxy| API[FastAPI modular monolith]
+  U -->|/api/auth| BA[Node Express Better Auth]
+  BA --> AUTH[(PostgreSQL auth schema)]
+  API -->|JWT + live sid verification| BA
+  BA -->|private lifecycle cleanup| API
   API --> S[Session store: one process memory]
   API --> P[PDF/DOCX parser adapters]
   API --> AI[AI provider adapter]
   API --> D[Deterministic domain rules]
-  D --> DB[(PostgreSQL catalog and taxonomy)]
+  D --> DB[(PostgreSQL career schema: catalog and taxonomy)]
   P --> E[Evidence blocks with source offsets]
   E --> AI
   AI --> V[Schema and reference validation]
@@ -41,7 +45,7 @@ flowchart LR
 
 ## Request flow
 
-1. Create anonymous session and return UUID plus independent opaque bearer token.
+1. User completes Google sign-in through Better Auth. FastAPI accepts only a Better Auth FixKarier JWT, validates `sub` and trusted `sid`, then verifies that auth session is active. Create an analysis UUID bound to both; return no anonymous bearer. This supersedes RC1 anonymous authorization.
 2. Upload/parse CV; create evidence blocks and return extracted data for confirmation.
 3. Accept user correction/confirmation, target and JD.
 4. Extract JD requirements and propose evidence mappings through AI tasks 2 and 3; validate references and quotes; compute statuses and priorities in deterministic code.
@@ -52,15 +56,15 @@ flowchart LR
 
 - One Uvicorn application process/worker per deployment is mandatory while session state is in memory. Multiple workers or replicas will create inconsistent session ownership and are unsupported.
 - Restart/crash loses all active sessions immediately. There is no durable recovery, sharing or permanent analysis history. This is a known MVP limitation, not a privacy guarantee.
-- Proposed expiry is `min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authenticated GETs and accepted valid mutations refresh inactivity; invalid/unauthorized/failed-precondition requests do not. Absolute expiry never extends. All response timestamps use UTC RFC3339 `Z`. Expired sessions cannot be restored.
+- Product Owner-approved expiry is `min(last_authorized_activity + 60 minutes, session_created_at + 4 hours)`. Successful authenticated GETs and accepted valid mutations refresh inactivity; invalid/unauthorized/forbidden/failed-precondition requests do not. Absolute expiry never extends. All response timestamps use UTC RFC3339 `Z`. Expired sessions cannot be restored.
 - Do not add Redis, a session database, microservices, vector store, RAG, LangChain/LangGraph or autonomous agents.
-- PostgreSQL availability affects catalog queries, not session ownership. If the catalog is unavailable, return the documented honest catalog-unavailable state.
+- PostgreSQL availability affects catalog queries and Better Auth authentication-session verification. Analysis sessions remain process memory and are not shared across workers. Each protected request checks live auth state; inability to verify returns fail-closed 503 before processing and does not refresh analysis inactivity. Sessions bind to `(user_id, auth_session_id)` so another device cannot access them.
 
 ## Cross-cutting requirements
 
-HTTPS at deployment edge; backend port 8000 is the proposed local default. Configure CORS at deployment middleware (not as an API route): development origin `http://localhost:5173`, plus only explicitly trusted environment origins; methods `GET, POST, PUT, DELETE, OPTIONS`; allowed request headers `Authorization, Content-Type, If-Match`; exposed response headers `ETag, Retry-After, X-Request-ID`. Do not use unrestricted origins or wildcard with credentials. Enforce proposed resource limits: upload 10 MiB, PDF 10 pages, decompressed DOCX 50 MiB, extracted CV 50,000 characters, JD 15,000 characters. Use `Authorization: Bearer` and strong ETag/`If-Match`; no Idempotency-Key infrastructure is in the R1 candidate. Never automatically retry session creation. Never log raw CV/JD, model inputs/outputs, bearer tokens or PII. Treat uploaded content as hostile input. Map provider and parser failures to safe errors without returning source content.
+HTTPS at deployment edge; approved ports are frontend 5173, FastAPI 8000 and auth service 3001. Configure deployment CORS at middleware, not as a route. Better Auth trusted origins and auth CORS are separate explicit allowlists. Prefer same-origin reverse proxy for `/api/auth` and `/api/v1`; preserve CSRF/origin protections. Resource limits, five-minute JWT, memory-only browser storage, ETag/If-Match, non-idempotent creation and no automatic retry are approved. Never log raw CV/JD, tokens, prompts, provider outputs or identity PII. Treat uploaded content as hostile input.
 
-Browser token storage is memory-only; refresh may lose access to the prior temporary session. Upload consent must explicitly disclose Google primary and possible OpenAI fallback; no provider receives CV content without consent covering that provider. Proposed AI limits are 30 seconds per attempt and 90 seconds total per AI operation, with at most one fallback.
+Browser JWT storage is memory-only; refresh may lose access to the prior temporary session. Better Auth's HttpOnly session cookie is separate and must not be read by JavaScript. Logout revokes the current auth session, deletes its analysis sessions and fences in-flight work before success; account deletion cleans user sessions and auth records. OAuth sign-in does not imply CV/AI consent. Upload consent must explicitly disclose Google Gen AI primary and OpenAI fallback; no provider receives CV content without applicable consent. The approved AI limits are 30 seconds per attempt, 90 seconds per operation and at most one fallback. Internal no-permanent-CV/result retention is approved; external AI terms and consent remain pending verification.
 
 ## Stack and unresolved dependencies
 
@@ -68,4 +72,4 @@ Use the exact stack in [AGENTS.md](../AGENTS.md). Candidate models are `gemini-3
 
 ## Known limitations
 
-This architecture is not deployed or security-reviewed. In-memory sessions constrain concurrency and availability. No job-source integration exists. The current course catalog has zero verified permitted records. Proposed file/resource limits and timeout budgets await joint sign-off; provider data handling and deployment-specific CORS origins require verification/configuration. Do not interpret this document as a production-readiness or encryption claim.
+This architecture is not deployed or security-reviewed. OAuth, database and JWT/JWKS runtime checks are `NOT RUN`; package compatibility, generated auth schema, active-session verifier and cleanup hooks must pass R2 gates. In-memory sessions constrain concurrency and availability. The course catalog has no verified permitted production records. External AI provider terms, deployment origins, mobile and accessibility need verification. Immediate JWT rejection depends on the required live-session check working and must be demonstrated before release.

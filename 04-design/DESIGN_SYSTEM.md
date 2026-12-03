@@ -27,7 +27,7 @@ Evidence states must use accessible semantic colors plus visible text and a dist
 
 ## Typography, spacing and shape
 
-- Primary font: **Plus Jakarta Sans**, as the R1 contract candidate default. The visual reference also mentions a Geist scale; it does not override the primary font choice. Actual font asset/loading remains `PENDING_VERIFICATION`; verify before visual sign-off.
+- Primary font: **Plus Jakarta Sans**, explicitly approved by the Product Owner on 2026-12-03. The visual reference also mentions a Geist scale; it does not override the primary font choice. Actual font asset/loading remains `PENDING_VERIFICATION`; verify before visual sign-off.
 - Use a clear editorial hierarchy and concise left-aligned Indonesian copy. Avoid extra-small dense text.
 - Use an 8-point spacing system (common steps: 8, 16, 24, 32, 48); adapt gutters responsively.
 - Border radius approximately 6–10 px. Keep surfaces flat and restrained; use borders and spacing for hierarchy.

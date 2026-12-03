@@ -1,10 +1,10 @@
 # Product Requirements Document
 
-**Version:** 0.2 (R0A.1)<br>
-**Status:** Ready for team review; not Product Owner sign-off<br>
+**Version:** 0.3 (R1 auth amendment)<br>
+**Status:** Product Owner approved; ready for team review; implementation and joint sign-off pending<br>
 **Owner:** Aprizal (Product / Technical Lead)<br>
 **Purpose:** Canonical product scope, user workflow and outcome boundaries.<br>
-**Requirements:** Product scope and FR-CV-001…FR-SESSION-001 (full map below).<br>
+**Requirements:** Product scope and FR-CV-001…FR-AUTH-002 (full map below).<br>
 **Related:** [SRS](SRS.md), [AI Engine](../02-architecture/AI_ENGINE_SPECIFICATION.md), [UI/UX](../04-design/UIUX_SPECIFICATION.md), [Decision log](../05-development/DECISION_LOG.md).
 
 ## Product summary
@@ -19,7 +19,9 @@ The specific user problem remains a product hypothesis: no primary user study, p
 
 **MVP includes:** landing page, career-analysis dashboard, CV upload/parsing, confirmation/correction, target and JD entry, evidence-based gap analysis, priorities, grounded CV suggestions, learning preferences, course recommendations with honest empty state, temporary session retrieval/deletion, errors and privacy controls.
 
-**Excluded:** login, registration, permanent user accounts, chatbot, OCR, automatic job search/applications, CV builder, permanent analysis history, saved courses, payments, learning progress, gamification, hiring probability/employability score, unsupported ATS score. No autonomous agent, skill assessment or job marketplace.
+**Authentication:** The Product Owner approved Better Auth with Google as the only OAuth provider, required before CV upload in rehearsal and targeted for the official hackathon MVP. It is a login gate outside the five analysis stages. No password login or additional providers are in scope. The JWT replaces the anonymous analysis bearer; every API operation checks an active auth session and session ownership. Implementation and joint frontend sign-off remain pending. See [authentication architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md) and [decision log](../05-development/DECISION_LOG.md).
+
+**Other exclusions:** chatbot, OCR, automatic job search/applications, CV builder, permanent analysis history, saved courses, payments, learning progress, gamification, hiring probability/employability score, unsupported ATS score. No autonomous agent, skill assessment or job marketplace. The approved internal privacy policy retains only necessary identity/auth records and prohibits permanent CV and analysis-result storage. External AI provider terms and applicable consent remain pending verification.
 
 ## Approved workflow
 
@@ -52,7 +54,9 @@ User-facing stages: **Unggah CV → Konfirmasi Informasi → Tentukan Target Kar
 | FR-COURSE-002 | Explain unavailable/no-match catalog | Honest state; do not fabricate or silently relax filters | SRS |
 | FR-COURSE-003 | Present and update traceable learning-need candidates | User decision state is explicit; IDs are stable only within the current analysis revision; missing evidence alone is not an actual learning need | SRS / API |
 | FR-CV-003 | Suggest grounded CV wording | Every suggestion points to confirmed facts; user decides whether to use | SRS / AI Engine |
-| FR-PRIV-001 | Protect and delete temporary session data | No permanent raw CV; no PII in logs; session policy enforced | SRS / Database Design |
+| FR-PRIV-001 | Protect, consent for, and delete temporary session data | Separate CV/AI consent is mandatory; raw CV/results are never stored permanently; logout/account deletion clean associated in-memory analysis sessions | SRS / Database Design |
+| FR-AUTH-001 | Authenticate users with Better Auth and Google before CV upload | No analysis session or CV upload is available until Google sign-in succeeds; no password or additional OAuth provider is offered | [Authentication architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md) |
+| FR-AUTH-002 | Authorize every career API operation through a valid FixKarier JWT bound to an active auth session and owner | Invalid/revoked tokens are rejected; users cannot access analysis sessions bound to another user or auth session | SRS / API / Authentication architecture |
 | FR-PREF-001 | Apply learning preferences per session | Mandatory budget/language/time constraints are hard filters | SRS / Recommendation Engine |
 
 ## Product rules and measurable boundaries
@@ -65,4 +69,4 @@ User-facing stages: **Unggah CV → Konfirmasi Informasi → Tentukan Target Kar
 
 ## Assumptions, dependencies and limitations
 
-The supplied course sources are candidates, not an approved catalog: historical research reports eight Saylor candidates, zero permitted records and eight unresolved permissions. Catalog readiness is unverified. `gemini-3.8-flash` (primary candidate) and `gpt-6.1-terra` (fallback candidate) are not approved operational dependencies until identifiers, SDK support, account access, structured output, privacy terms, cost, latency and quota are checked. Session inactivity and absolute-lifetime values of 60 minutes and four hours are proposed R1 defaults pending joint sign-off; deletion/provider rules require verification before real-data launch. Product approval and team review remain pending.
+On 2026-12-03 the Product Owner approved the file/JD limits, session lifetimes, memory-only JWT, Better Auth + Google-only login gate, active-session revocation, internal retention policy, ETag/If-Match, non-idempotent creation/no automatic retry, AI timeout/fallback limits, PostgreSQL ownership, ports and Plus Jakarta Sans. See [Decision Log](../05-development/DECISION_LOG.md). Product Owner approval is not team sign-off or runtime verification. Course-source permissions and catalog readiness, candidate models `gemini-3.8-flash` and `gpt-6.1-terra`, and external AI provider terms/consent remain unverified. Use synthetic CV/JD until external processing conditions are satisfied.

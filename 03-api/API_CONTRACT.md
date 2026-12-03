@@ -1,27 +1,29 @@
 # API Contract
 
-**Version:** 0.3.0-rc.1<br>
-**Status:** `RELEASE CANDIDATE`; joint frontend/backend approval pending; not frozen and not implemented<br>
+**Version:** 0.3.0-rc.2<br>
+**Status:** Product Owner-approved release candidate; Khairul review and joint contract freeze pending; not frozen or implemented<br>
 **Owner:** Aprizal (Backend); Khairul Anuar (Frontend consumer); QA owners<br>
-**Purpose:** Contract-first session API for the anonymous MVP flow.<br>
+**Purpose:** Contract-first FastAPI business API; approved security model uses Better Auth JWTs and user/auth-session-owned temporary sessions.<br>
 **Requirements:** FR-CV-001/002, FR-JOB-001, FR-SKILL-001…003, FR-CV-003, FR-COURSE-001/002/003, FR-PRIV-001, FR-SESSION-001.<br>
-**Related:** [OpenAPI release candidate](openapi-contract.yaml), [SRS](../01-product/SRS.md), [Architecture](../02-architecture/SYSTEM_ARCHITECTURE.md).
+**Related:** [OpenAPI release candidate](openapi-contract.yaml), [SRS](../01-product/SRS.md), [Architecture](../02-architecture/SYSTEM_ARCHITECTURE.md), [Authentication Architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md).
 
 ## Status and rules
 
-This is a release candidate for final joint frontend/backend/QA approval. It is not frozen, implemented, or authorization to generate clients before approval. The YAML file is the machine-readable contract; update this prose and YAML together.
+This is contract candidate `0.3.0-rc.2`. Better Auth with Google-only OAuth before CV upload, JWT authorization, active-session verification and internal retention boundaries were approved by the Product Owner on 2026-12-03. Khairul review and joint frontend/backend/QA freeze remain pending. The contract is not implemented or authorization to generate clients. The YAML is machine-readable; update prose and YAML together. Better Auth-managed `/api/auth/*` endpoints are outside this FastAPI OpenAPI surface; do not invent their schemas here.
 
 Paths include the full `/api/v1` prefix. Requests and JSON responses use UTF-8; CV upload is multipart. `revision` is a monotonic session-content revision. A strong `ETag` is an opaque validator for the complete session representation, including its effective expiry timestamp; it may change after an authorized GET refreshes inactivity even if `revision` does not. Every mutation after creation requires the latest ETag in `If-Match`; a mismatch returns `412 revision_conflict`, current `revision`, and current ETag, with no mutation. Do not derive or construct ETags from the integer revision. Creation has no `If-Match` or idempotency header and is intentionally non-idempotent.
 
-Session creation returns a UUID and one opaque bearer token once. Browser token storage is memory-only: never use localStorage, sessionStorage, persistent cookies, URL parameters, logs, or analytics. A page refresh may make the prior session inaccessible; offer a user-initiated new session and explain that an unreachable session expires normally. Every other business operation requires `Authorization: Bearer {session_token}` and verifies both token and session ID. No user account is implied.
+All six business operations require `Authorization: Bearer <FixKarier JWT>`. Validate signature and allowlisted algorithm, issuer, audience, expiry, subject and trusted `sid`, then verify live active auth-session state per request. Bind each analysis session to both `sub` and `sid`; another owner/device receives non-disclosing 404. Missing/invalid/expired/revoked JWT returns 401; if auth state cannot be verified, fail closed with 503. Never accept Google provider tokens, Better Auth cookies or the superseded anonymous bearer. `POST /sessions` returns a UUID and no bearer secret. The browser stores the JWT in memory only; the separate Better Auth cookie is HttpOnly and Secure under HTTPS. Refresh may lose API token access and requires reacquisition through a valid auth session or sign-in.
 
-Proposed resource limits for joint sign-off: upload ≤10 MiB; PDF ≤10 pages; decompressed DOCX ≤50 MiB; extracted CV text ≤50,000 characters; job description ≤15,000 characters. Enforce limits before expensive parsing/model calls; reject overflow without retaining the document. These are proposed defaults, not measured capacity guarantees.
+Approved defaults include parser limits above, 60-minute inactivity, 4-hour absolute analysis lifetime, single-worker memory, five-minute memory-only API JWT, 7-day auth session, ETag/If-Match, non-idempotent creation/no automatic retry, AI 30-second per attempt/90-second operation/one consented fallback, ports 5173/8000/3001 and Plus Jakarta Sans. These are Product Owner approvals, not team sign-off or runtime verification. Internal no-permanent-CV/result policy is approved; external AI terms remain pending.
+
+Product Owner approved the following limits on 2026-12-03: upload ≤10 MiB; PDF ≤10 pages; decompressed DOCX ≤50 MiB; extracted CV text ≤50,000 characters; job description ≤15,000 characters. Enforce before expensive parsing/model calls. They are approved defaults, not measured capacity guarantees. Do not persist CV/result data; external AI-provider retention remains unverified.
 
 ## Operations
 
 | Method and path | Purpose | Success |
 |---|---|---|
-| `POST /api/v1/sessions` | Create anonymous temporary session | `201`; `session_id`, one-time `access_token`, `revision=0`, effective expiry, `created` state |
+| `POST /api/v1/sessions` | Create temporary analysis session for the authenticated user and `sid` | `201`; `session_id`, `revision=0`, effective expiry, `created` state; no analysis bearer |
 | `GET /api/v1/sessions/{session_id}` | Retrieve current state/profile/analysis/recommendations and poll analysis | `200`; current revision/state; `ETag` |
 | `PUT /api/v1/sessions/{session_id}/cv` | Upload/parse CV (multipart) or confirm/correct extracted profile (JSON) | `200`; parsed confirmation data or accepted profile; increments revision |
 | `POST /api/v1/sessions/{session_id}/analysis` | Start target/JD analysis; may return while in process | `202`; analysis ID and `analysis_processing`; poll session GET |
@@ -29,7 +31,7 @@ Proposed resource limits for joint sign-off: upload ≤10 MiB; PDF ≤10 pages; 
 | `DELETE /api/v1/sessions/{session_id}` | Delete session and temporary content | `204` |
 | `GET /health` | Liveness only; no session token | `200` minimal status |
 
-No separate job, course, account, or reference-data operation is part of this contract.
+No separate job, course, account or reference-data operation is added. Better Auth owns auth paths under `/api/auth`; those are not new FastAPI business operations. The six operations cover the five-stage analysis workflow after the OAuth login gate. All six require JWT and active-session checks; `/health` is public.
 
 ## Upload and profile confirmation
 
@@ -37,7 +39,7 @@ First `PUT /api/v1/sessions/{session_id}/cv` request is `multipart/form-data` wi
 
 Consent copy must identify Google as the primary provider (candidate `gemini-3.8-flash`) and OpenAI as the possible single fallback (candidate `gpt-6.1-terra`), explain that CV/JD text may be sent to the named provider(s), and state the fallback condition. `consent=true` is valid only after the user accepts this disclosed provider set. A fallback may be used only if this consent covers OpenAI; if applicable fallback consent is absent, do not call the fallback and return a safe provider error. A future provider change requires updated disclosure and fresh consent. Provider terms, exact model IDs/access, and privacy conditions remain `PENDING_VERIFICATION`; do not send real CV data until those gates pass.
 
-Apply limits from the proposed defaults above: upload ≤10 MiB, PDF ≤10 pages, decompressed DOCX ≤50 MiB, extracted CV text ≤50,000 characters. Reject scanned/image-only PDF because OCR is excluded. Successful parse returns extracted fields and stable evidence block IDs for review; it does not establish semantic truth.
+Apply the owner-approved limits above. Reject scanned/image-only PDF because OCR is excluded. Successful parse returns extracted fields and stable evidence block IDs for review; it does not establish semantic truth.
 
 Second `PUT /api/v1/sessions/{session_id}/cv` uses `application/json` with `If-Match`, `confirmed_profile`, field-level confirmation/correction and removed fact IDs. Fields retain source refs where supported; user-added facts are explicitly `user_provided`. The examples below show the candidate DTO.
 
@@ -61,7 +63,7 @@ States: `created`, `awaiting_cv`, `cv_processing`, `awaiting_cv_confirmation`, `
 
 `revision` is a monotonic session-content/state revision, separate from analysis generation and expiration. Creation starts at revision 0. Each accepted request mutation increments it once; a successfully published asynchronous analysis result is also a server-side state mutation and increments it once after stale-input checks. Reads do not increment it. `analysis_revision` increments for each accepted analysis. It is independent of session revision and remains stable as learning-need decisions/preferences are updated. A changed CV/profile invalidates the current analysis and its learning-need IDs. A new analysis invalidates all IDs from the prior analysis. A background result publishes only while the session exists, its active analysis ID still matches, and its captured CV/profile input snapshot is current. Deleted sessions are never recreated by in-flight work; stale results do not overwrite newer revisions.
 
-Every session response uses UTC RFC3339 timestamps ending in `Z`. `expires_at` is the effective next expiry: `min(last_authorized_activity + inactivity_timeout, session_created_at + absolute_lifetime)`. Successful authenticated GETs and accepted, valid session mutations refresh inactivity. Authentication failures, expired sessions, missing/invalid required fields, consent denial, and failed `If-Match` preconditions do not refresh it. Absolute expiry never extends. Expired sessions cannot be restored. Defaults proposed for approval are 60-minute inactivity and four-hour absolute lifetime.
+Every session response uses UTC RFC3339 timestamps ending in `Z`. `expires_at` is the effective next expiry: `min(last_authorized_activity + inactivity_timeout, session_created_at + absolute_lifetime)`. Successful authenticated GETs and accepted, valid session mutations refresh inactivity. Authentication failures, authenticated policy denials, expired sessions, missing/invalid required fields, consent denial, and failed `If-Match` preconditions do not refresh it. Absolute expiry never extends. Expired sessions cannot be restored. The Product Owner approved 60-minute inactivity and four-hour absolute lifetime on 2026-12-03; this is not a privacy-retention guarantee.
 
 ETag is a strong opaque validator for the complete current session representation, including its effective expiry timestamp; it may change after an authorized GET even when `revision` does not. It is not the numeric revision and must not be constructed from it. Every mutation after creation supplies the exact latest strong ETag in `If-Match` (no weak tag or wildcard). Success returns the new ETag and revision. A mismatch returns `412 revision_conflict`, current revision and current ETag without mutation. DELETE requires the current ETag; `204 No Content` has no response body or ETag. Session storage is single-process memory; restart loses sessions and multi-worker/replica deployment is unsupported. Deletion clears in-memory CV/JD/profile/results and token state.
 
@@ -74,14 +76,13 @@ All values are synthetic and validate the candidate schemas. No example contains
 ```json
 {
   "session_id":"8b3e8bb1-6d6a-4f8a-9a43-76bd712a3d12",
-  "access_token":"synthetic-example-token-not-for-authentication",
   "revision":0,
   "state":"created",
   "expires_at":"2026-12-03T03:00:00Z"
 }
 ```
 
-The response header carries an opaque strong `ETag`, for example `"fk-session-example-01"`; the token above is inert synthetic data.
+The response header carries an opaque strong `ETag`, for example `"fk-session-example-01"`. RC1's one-time anonymous token is superseded; the Product Owner-approved RC2 response contains no per-analysis bearer.
 
 ### Analysis request (`AnalysisRequest`)
 
@@ -97,7 +98,7 @@ The response header carries an opaque strong `ETag`, for example `"fk-session-ex
 
 ```http
 PUT /api/v1/sessions/8b3e8bb1-6d6a-4f8a-9a43-76bd712a3d12/cv HTTP/1.1
-Authorization: Bearer synthetic-session-token-not-a-secret
+Authorization: Bearer synthetic-fixkarier-jwt-not-a-secret
 If-Match: "fk-session-example-01"
 Content-Type: multipart/form-data; boundary=FixKarierBoundary
 
@@ -242,6 +243,12 @@ A missing `consent` field is `422 consent_required`; `consent=false` is `403 con
 
 `DELETE /api/v1/sessions/{session_id}` with bearer token and current `If-Match` returns `204 No Content`; it has no response body. Example success response: `HTTP/1.1 204 No Content`.
 
+## Authentication amendment
+
+The OpenAPI `BetterAuthJWT` scheme replaces the superseded RC1 anonymous bearer and applies to all six business operations; `GET /health` remains public. FastAPI verifies signature/algorithm, issuer, audience, expiration, `sub`, and trusted `sid`, then checks that the Better Auth session is still active and bound to the subject. An analysis session must match both owner and `sid`. Google tokens and Better Auth cookies are not API credentials. Missing/invalid/expired/revoked JWT returns 401; policy denial returns 403; cross-owner/device access returns non-disclosing 404; unavailable auth-state verification returns fail-closed 503. Logout revokes the current auth session, synchronously purges its analysis sessions and fences in-flight work before success. The exact implementation gates are in [Authentication Architecture](../02-architecture/AUTHENTICATION_ARCHITECTURE.md).
+
+Better Auth owns `/api/auth/*`; those dynamic endpoints are intentionally not modeled as FastAPI operations or given invented schemas here. `POST /api/v1/sessions` returns only the session representation and ETag, not a bearer token. Product Owner approval is recorded; Khairul review and joint contract freeze remain pending. No anonymous bearer fallback is allowed.
+
 ## Errors and recovery
 
 Error shape: `{ "error": { "code": "...", "message": "Indonesian safe message", "request_id": "...", "retryable": false, "details": {} } }`. Details must not contain PII, source text, prompts or provider responses.
@@ -249,15 +256,15 @@ Error shape: `{ "error": { "code": "...", "message": "Indonesian safe message", 
 | HTTP | Code | Client action |
 |---|---|---|
 | 400 | `invalid_request` | Show field errors; preserve user input |
-| 401 | `invalid_session_token` | Explain invalid session access; offer a new session |
-| 403 | `consent_denied` | Do not process; explain provider/data disclosure and let user decide |
+| 401 | `invalid_access_token`, `authentication_session_inactive` | Clear in-memory API token; reacquire once through a valid Better Auth session or require sign-in. No anonymous fallback. |
+| 403 | `consent_denied`; `forbidden` for an authenticated operation denied by policy | Do not process denied CV upload; for other policy denial show a safe access message |
 | 404 | `session_not_found`, `session_expired` | Clear in-memory token/state; offer a new session; no restore |
 | 412 | `revision_conflict` | Refetch current state and ETag; ask user to resolve; do not overwrite |
 | 413 | `file_too_large`, `document_resource_limit` | Show approved configured limit and allow another file |
 | 415 | `unsupported_document` | Explain text-based PDF/DOCX requirement |
 | 422 | `consent_required`, `document_unreadable`, `job_description_required`, `invalid_learning_need`, `invalid_request` | Correct missing/invalid input; no automatic retry |
 | 429 | `rate_limited` | Respect `Retry-After`; do not loop automatically |
-| 502/503 | `ai_unavailable`, `catalog_unavailable` | Preserve confirmed data; user may retry where safe or use honest empty state |
+| 502/503 | `ai_unavailable`, `catalog_unavailable`, `auth_keys_unavailable`, `auth_state_unavailable` | Preserve confirmed data; user may retry safely. Auth/JWKS state failure is fail-closed and no career operation proceeds. |
 | 504 | `processing_timeout` | Poll current session state; user may explicitly retry with a fresh ETag |
 
 Unexpected 5xx uses a generic safe message and server-generated `X-Request-ID`. `consent_required` is returned when the multipart boolean is missing; `consent_denied` is returned when it is false. Authentication/validation/precondition failures do not refresh session expiry.
@@ -269,7 +276,7 @@ Unexpected 5xx uses a generic safe message and server-generated `X-Request-ID`. 
 - GET may use bounded backoff and honor `Retry-After`. Retry a PUT only with the same payload and current ETag; on 412 refetch and reconcile before resubmission.
 - Per-attempt AI timeout is 30 seconds; total AI operation deadline is 90 seconds. Permit at most one provider fallback per AI operation, only with applicable consent. Stop at the deadline; no unbounded retries.
 - Do not automatically retry 401, 403, 404, 412, 413, 415 or 422.
-- CORS is deployment configuration, not an API endpoint. Development origin: `http://localhost:5173`. Configure additional explicitly trusted origins per environment. Allow methods `GET, POST, PUT, DELETE, OPTIONS`; request headers `Authorization, Content-Type, If-Match`; expose response headers `ETag, Retry-After, X-Request-ID`. `X-Request-ID` is the canonical server-generated correlation header. Never use unrestricted origins or wildcard origins with credentials.
+- CORS is deployment configuration, not an API endpoint. Development origin: `http://localhost:5173`. Configure additional explicitly trusted origins per environment. Allow methods `GET, POST, PUT, DELETE, OPTIONS`; request headers `Authorization, Content-Type, If-Match`; expose response headers `ETag, Retry-After, X-Request-ID`. `X-Request-ID` is the canonical server-generated correlation header. Never use unrestricted origins or wildcard origins with credentials. Active-session verification failures do not refresh inactivity; absolute expiry never extends. In-flight analysis/recommendation checks active `sid`, current session and captured revision before returning/publishing; revoked/deleted/stale results are discarded.
 - Session responses use `Cache-Control: no-store`; never cache token-bearing responses in shared proxies.
 
 ## Session state transitions (candidate)
@@ -278,6 +285,6 @@ Unexpected 5xx uses a generic safe message and server-generated `X-Request-ID`. 
 
 ## Release-candidate notes
 
-This contract is a candidate for joint sign-off, not frozen or implemented. The proposed limits, timeouts, CORS origin, memory-only token policy and font selection require final review. Model identifiers/access/provider terms/privacy and course permissions/catalog availability remain unverified. See [Decision Log](../05-development/DECISION_LOG.md).
+This contract is Product Owner-approved for joint review, not frozen or implemented. Khairul review and joint freeze are pending. OAuth, database and JWT/JWKS runtime checks are `NOT RUN`; model identifiers/access/provider terms, external AI privacy, course permissions/catalog availability, mobile and accessibility remain unverified. See [Decision Log](../05-development/DECISION_LOG.md).
 
 \n

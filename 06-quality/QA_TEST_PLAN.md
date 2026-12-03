@@ -1,7 +1,7 @@
 # QA Test Plan
 
-**Version:** 0.3 (R1 RC1)<br>
-**Status:** Planned; no application tests executed for R1 contract changes<br>
+**Version:** 0.4 (R1 auth amendment)<br>
+**Status:** Planned; no application tests executed; OAuth/DB/JWT runtime checks `NOT RUN`<br>
 **Owner:** Mas'ud Rifan Zamzen (functional/AI/recommendation QA); Revano Rassya Islamy (visual/journey QA); Aprizal (backend/security)<br>
 **Purpose:** Define acceptance, contract, privacy, AI, recommendation and UI coverage.<br>
 **Requirements:** [SRS](../01-product/SRS.md) FR-CV-001…FR-SESSION-001 and NFR-*; [API release candidate](../03-api/API_CONTRACT.md).<br>
@@ -16,7 +16,7 @@ Use deterministic unit tests for parsers, schemas, source-reference validation, 
 | ID | Scenario | Evidence expected | Execution status |
 |---|---|---|---|
 | QA-01 / FR-CV-001 / AC-SRS-01 | Valid text PDF and DOCX upload | Parser/API/UI acceptance and error recovery | `NOT RUN` |
-| QA-02 / FR-CV-001 / AC-SRS-02 | Invalid signature, corrupt/encrypted, unsupported, scanned/no-text, empty/oversized input | Rejected before analysis; actionable error; proposed resource bounds enforced | `NOT RUN`; proposed limits await joint approval |
+| QA-02 / FR-CV-001 / AC-SRS-02 | Invalid signature, corrupt/encrypted, unsupported, scanned/no-text, empty/oversized input | Rejected before analysis; actionable error; owner-approved resource bounds enforced | `NOT RUN` |
 | QA-03 / FR-CV-002 / AC-SRS-03 | Sparse CV extraction and user corrections | Missing values remain unknown; corrections persist for session | `NOT RUN` |
 | QA-04 / FR-JOB-001 / AC-SRS-04 | Required/preferred/unspecified and ambiguous OR requirements | Source quote, importance, alternatives preserved | `NOT RUN` |
 | QA-05 / FR-SKILL-002 / AC-SRS-05 | Existing ref/quote but semantically unrelated evidence | No automatic `supported`; uncertainty/confirmation policy applied | `NOT RUN` |
@@ -44,6 +44,12 @@ Use deterministic unit tests for parsers, schemas, source-reference validation, 
 | QA-27 / FR-COURSE-003 / BR-015 / AC-SRS-20 | Learning-need decisions, OR alternatives, stale/invalid/duplicate IDs, new analysis invalidation | IDs stable within current analysis revision; decisions update through recommendations; only `willing_to_learn` recommends; mastered OR decision selects an alternative | `NOT RUN` |
 | QA-28 / NFR-API-001 / AC-SRS-21 | Browser CORS preflight from `http://localhost:5173` and configured trusted origin | Only configured origins accepted; exact methods/request headers/exposed headers; no wildcard | `NOT RUN` |
 | QA-29 / FR-SESSION-001 / NFR-API-001 / AC-SRS-22 | ETag changes on expiry refresh without changing content revision; mutation requires exact current strong ETag | GET refreshes inactivity and returns new ETag; content revision stable on read; expired/unauthorized requests do not refresh | `NOT RUN` |
+| QA-30 / FR-AUTH-001 / AC-SRS-23 | Google OAuth success, cancellation, provider error, callback origin, scope, login-before-upload and cookie flags | Only Google sign-in is available; failed/cancelled login creates no analysis session; auth cookie is HttpOnly and Secure on HTTPS; synthetic identity only | `NOT RUN`; OAuth runtime not run |
+| QA-31 / FR-AUTH-002 / NFR-SEC-001 / AC-SRS-24 | JWT signature/algorithm, issuer, audience, expiration, subject, trusted `sid`, JWKS cache/rotation and Google-token/anonymous-bearer rejection | Only configured FixKarier JWT passes; unknown key refreshes once; invalid is 401; unavailable key/auth state fails closed with 503 | `NOT RUN`; JWT/JWKS runtime not run |
+| QA-32 / FR-AUTH-002 / AC-SRS-25 | Cross-user and cross-device session read/mutation/delete, logout, token expiry and multi-device revocation | Mismatch receives non-disclosing 404; logout revokes current auth `sid`, purges its analysis sessions and rejects its still-unexpired JWT; other devices remain active until separately revoked | `NOT RUN`; auth runtime not run |
+| QA-33 / FR-PRIV-001 / AC-SRS-26 | OAuth consent vs CV/AI consent, provider-token minimization and sensitive logging | OAuth alone does not authorize CV/AI processing; no permanent CV/result or sensitive logs; synthetic CV/JD only until external AI terms/consent are verified | `NOT RUN`; external provider terms pending |
+| QA-34 / FR-AUTH-001/002 / AC-SRS-27 | Account deletion and cleanup of auth records plus all user's in-memory analysis sessions | Cleanup/fencing succeeds before auth deletion; failure aborts deletion; deleted analysis cannot be restored | `NOT RUN`; runtime not run |
+| QA-35 / FR-AUTH-002 / FR-SESSION-001 / AC-SRS-25 | Auth-service outage, logout/deletion callback failure, and in-flight analysis/recommendation during revocation | Protected operation fails closed with 503 if live auth cannot be verified; failed cleanup does not report logout/deletion success; in-flight/stale work is fenced and never recreates data | `NOT RUN`; runtime not run |
 
 ## AI evaluation
 
@@ -58,10 +64,12 @@ First validate catalog permission and metadata integrity. Then test each hard fi
 - Malicious/malformed PDF/DOCX, huge/deep compressed content, embedded links/macros and parser exceptions do not execute or leak content.
 - CV/JD, prompt, provider output, tokens and identifying facts do not appear in logs/errors/analytics.
 - Prompt injection remains data. Provider payload is minimized and provider processing terms are approved before real documents.
-- Session token authorization binds ID and token; expiry/deletion invalidates access.
+- All six business operations require Better Auth JWT plus live auth-session verification; the anonymous RC1 bearer is superseded and must be rejected. Bind career sessions to both user `sub` and auth `sid`.
+- JWT signature validity alone does not revoke a token. Verify logout revokes the current server-side session, purges its analysis sessions, and makes old JWTs fail the active-session check; test other-device isolation separately.
+- Auth-state/JWKS verifier outages fail closed. Verify they do not process data or refresh inactivity. In-flight work checks active `sid`, owner, session existence and source revision before publishing.
 - CORS uses configured origin allowlist; credentials never use wildcard origin.
 - Temporary files, if any, are removed according to approved policy; current cleanup timing is unresolved.
 
 ## Reporting and release gates
 
-For each run report environment, commit, test command, data source/synthetic status, pass/fail/blocked/not-run counts and linked defects. Do not mark a test passed from documentation review alone. Release requires contract review, verified provider and course dependencies or honest empty state, privacy review, responsive/accessibility review, and product/team approvals. No acceptance test was executed as part of R0A.
+For each run report environment, commit, test command, data source/synthetic status, pass/fail/blocked/not-run counts and linked defects. Do not mark a test passed from documentation review alone. Release requires joint contract review, OAuth/JWT/DB security verification, applicable external AI provider terms/consent before real CV use, verified course dependencies or honest empty state, and responsive/accessibility review. Product Owner approval is recorded; frontend and joint freeze remain pending. No application acceptance test was executed for this documentation amendment.
